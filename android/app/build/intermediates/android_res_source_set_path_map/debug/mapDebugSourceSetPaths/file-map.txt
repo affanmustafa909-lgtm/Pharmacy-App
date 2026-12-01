@@ -1,0 +1,9 @@
+com.hera.pharmacy.app-pngs-0 D:\Pharmacy-App\android\app\build\generated\res\pngs\debug
+com.hera.pharmacy.app-resValues-1 D:\Pharmacy-App\android\app\build\generated\res\resValues\debug
+com.hera.pharmacy.app-updated_navigation_xml-2 D:\Pharmacy-App\android\app\build\generated\updated_navigation_xml\debug
+com.hera.pharmacy.app-packageDebugResources-3 D:\Pharmacy-App\android\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+com.hera.pharmacy.app-packageDebugResources-4 D:\Pharmacy-App\android\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+com.hera.pharmacy.app-debug-5 D:\Pharmacy-App\android\app\build\intermediates\merged_res\debug\mergeDebugResources
+com.hera.pharmacy.app-debug-6 D:\Pharmacy-App\android\app\src\debug\res
+com.hera.pharmacy.app-main-7 D:\Pharmacy-App\android\app\src\main\res
+gradleHome-0 C:\Users\Al Rehman Computer\.gradle

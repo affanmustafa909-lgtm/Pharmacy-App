@@ -1,0 +1,403 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.hera.pharmacy"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="26"
+8-->INJECTED
+9        android:targetSdkVersion="36" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+11-->D:\Pharmacy-App\android\app\src\debug\AndroidManifest.xml:4:5-77
+11-->D:\Pharmacy-App\android\app\src\debug\AndroidManifest.xml:4:22-75
+12    <uses-permission android:name="android.permission.INTERNET" />
+12-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:2:3-65
+12-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:2:20-62
+13    <uses-permission android:name="android.permission.CAMERA" />
+13-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:3:3-63
+13-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:3:20-60
+14    <uses-permission android:name="android.permission.VIBRATE" />
+14-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:4:3-64
+14-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:4:20-61
+15    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+15-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:5:3-74
+15-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:5:20-71
+16    <uses-permission
+16-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:6:3-105
+17        android:name="android.permission.READ_EXTERNAL_STORAGE"
+17-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:6:20-75
+18        android:maxSdkVersion="32" />
+18-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:6:76-102
+19
+20    <uses-feature
+20-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:7:3-83
+21        android:name="android.hardware.camera"
+21-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:7:17-55
+22        android:required="false" />
+22-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:7:56-80
+23    <uses-feature
+23-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:8:3-93
+24        android:name="android.hardware.camera.autofocus"
+24-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:8:17-65
+25        android:required="false" />
+25-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:8:66-90
+26
+27    <queries>
+27-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:7:5-17:15
+28        <intent>
+28-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:8:9-10:18
+29            <action android:name="org.chromium.intent.action.PAY" />
+29-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:9:13-69
+29-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:9:21-66
+30        </intent>
+31        <intent>
+31-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:11:9-13:18
+32            <action android:name="org.chromium.intent.action.IS_READY_TO_PAY" />
+32-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:12:13-81
+32-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:12:21-78
+33        </intent>
+34        <intent>
+34-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:14:9-16:18
+35            <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS" />
+35-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:15:13-88
+35-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:15:21-85
+36        </intent>
+37        <intent>
+37-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:23:9-25:18
+38            <action android:name="androidx.camera.extensions.action.VENDOR_ACTION" />
+38-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:24:13-86
+38-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:24:21-83
+39        </intent>
+40    </queries>
+41    <!--
+42    On Android 17 (SDK 37) devices, apps that declare this must hold ACCESS_LOCAL_NETWORK
+43    to reach the dev server over the local network. Loopback via `adb reverse` is exempt.
+44    -->
+45    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+45-->[com.facebook.react:react-android:0.88.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff4fb6b267fed88ff4266fc3d1d67f55\transformed\react-android-0.88.0-debug\AndroidManifest.xml:22:5-79
+45-->[com.facebook.react:react-android:0.88.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff4fb6b267fed88ff4266fc3d1d67f55\transformed\react-android-0.88.0-debug\AndroidManifest.xml:22:22-76
+46
+47    <permission
+47-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:22:5-24:47
+48        android:name="com.hera.pharmacy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+48-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:23:9-81
+49        android:protectionLevel="signature" />
+49-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:24:9-44
+50
+51    <uses-permission android:name="com.hera.pharmacy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /> <!-- Although the *SdkVersion is captured in gradle build files, this is required for non gradle builds -->
+51-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:26:5-97
+51-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:26:22-94
+52    <!-- <uses-sdk android:minSdkVersion="14"/> -->
+53    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+53-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:25:5-79
+53-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:25:22-76
+54
+55    <application
+55-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:10:3-31:17
+56        android:name="com.hera.pharmacy.MainApplication"
+56-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:11:5-36
+57        android:allowBackup="false"
+57-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:15:5-32
+58        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+58-->[androidx.core:core:1.18.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\40fd0947aa4c6f633563babe65252b4e\transformed\core-1.18.0\AndroidManifest.xml:28:18-86
+59        android:debuggable="true"
+60        android:extractNativeLibs="false"
+60-->INJECTED
+61        android:icon="@mipmap/ic_launcher"
+61-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:13:5-39
+62        android:label="@string/app_name"
+62-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:12:5-37
+63        android:roundIcon="@mipmap/ic_launcher_round"
+63-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:14:5-50
+64        android:supportsRtl="true"
+64-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:17:5-31
+65        android:theme="@style/AppTheme"
+65-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:16:5-36
+66        android:usesCleartextTraffic="true" >
+66-->D:\Pharmacy-App\android\app\src\debug\AndroidManifest.xml:6:18-53
+67        <activity
+67-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:18:5-30:16
+68            android:name="com.hera.pharmacy.MainActivity"
+68-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:19:7-35
+69            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+69-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:21:7-116
+70            android:exported="true"
+70-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:24:7-30
+71            android:label="@string/app_name"
+71-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:20:7-39
+72            android:launchMode="singleTask"
+72-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:22:7-38
+73            android:screenOrientation="portrait"
+73-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:25:7-43
+74            android:windowSoftInputMode="adjustResize" >
+74-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:23:7-49
+75            <intent-filter>
+75-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:26:7-29:23
+76                <action android:name="android.intent.action.MAIN" />
+76-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:27:9-61
+76-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:27:17-58
+77
+78                <category android:name="android.intent.category.LAUNCHER" />
+78-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:28:9-69
+78-->D:\Pharmacy-App\android\app\src\main\AndroidManifest.xml:28:19-66
+79            </intent-filter>
+80        </activity>
+81
+82        <provider
+82-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:20:9-28:20
+83            android:name="com.reactnativecommunity.webview.RNCWebViewFileProvider"
+83-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:21:13-83
+84            android:authorities="com.hera.pharmacy.fileprovider"
+84-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:22:13-64
+85            android:exported="false"
+85-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:23:13-37
+86            android:grantUriPermissions="true" >
+86-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:24:13-47
+87            <meta-data
+87-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:25:13-27:63
+88                android:name="android.support.FILE_PROVIDER_PATHS"
+88-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:26:17-67
+89                android:resource="@xml/file_provider_paths" />
+89-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:27:17-60
+90        </provider>
+91        <provider
+91-->[:react-native-image-picker] D:\Pharmacy-App\node_modules\react-native-image-picker\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:8:9-16:20
+92            android:name="com.imagepicker.ImagePickerProvider"
+92-->[:react-native-image-picker] D:\Pharmacy-App\node_modules\react-native-image-picker\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:9:13-63
+93            android:authorities="com.hera.pharmacy.imagepickerprovider"
+93-->[:react-native-image-picker] D:\Pharmacy-App\node_modules\react-native-image-picker\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:10:13-71
+94            android:exported="false"
+94-->[:react-native-image-picker] D:\Pharmacy-App\node_modules\react-native-image-picker\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:11:13-37
+95            android:grantUriPermissions="true" >
+95-->[:react-native-image-picker] D:\Pharmacy-App\node_modules\react-native-image-picker\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:12:13-47
+96            <meta-data
+96-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:25:13-27:63
+97                android:name="android.support.FILE_PROVIDER_PATHS"
+97-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:26:17-67
+98                android:resource="@xml/imagepicker_provider_paths" />
+98-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:27:17-60
+99        </provider>
+100        <provider
+100-->[:react-native-share] D:\Pharmacy-App\node_modules\react-native-share\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:8:9-16:20
+101            android:name="cl.json.RNShareFileProvider"
+101-->[:react-native-share] D:\Pharmacy-App\node_modules\react-native-share\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:9:13-55
+102            android:authorities="com.hera.pharmacy.rnshare.fileprovider"
+102-->[:react-native-share] D:\Pharmacy-App\node_modules\react-native-share\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:10:13-72
+103            android:exported="false"
+103-->[:react-native-share] D:\Pharmacy-App\node_modules\react-native-share\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:11:13-37
+104            android:grantUriPermissions="true" >
+104-->[:react-native-share] D:\Pharmacy-App\node_modules\react-native-share\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:12:13-47
+105            <meta-data
+105-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:25:13-27:63
+106                android:name="android.support.FILE_PROVIDER_PATHS"
+106-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:26:17-67
+107                android:resource="@xml/share_download_paths" />
+107-->[:react-native-webview] D:\Pharmacy-App\node_modules\react-native-webview\android\build\intermediates\merged_manifest\debug\processDebugManifest\AndroidManifest.xml:27:17-60
+108        </provider>
+109
+110        <activity
+110-->[com.facebook.react:react-android:0.88.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff4fb6b267fed88ff4266fc3d1d67f55\transformed\react-android-0.88.0-debug\AndroidManifest.xml:25:9-27:40
+111            android:name="com.facebook.react.devsupport.DevSettingsActivity"
+111-->[com.facebook.react:react-android:0.88.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff4fb6b267fed88ff4266fc3d1d67f55\transformed\react-android-0.88.0-debug\AndroidManifest.xml:26:13-77
+112            android:exported="false" />
+112-->[com.facebook.react:react-android:0.88.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff4fb6b267fed88ff4266fc3d1d67f55\transformed\react-android-0.88.0-debug\AndroidManifest.xml:27:13-37
+113
+114        <uses-library
+114-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:29:9-31:40
+115            android:name="androidx.camera.extensions.impl"
+115-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:30:13-59
+116            android:required="false" />
+116-->[androidx.camera:camera-extensions:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\78fddcb3109583a21117d91959cf22e4\transformed\camera-extensions-1.5.0-alpha03\AndroidManifest.xml:31:13-37
+117
+118        <service
+118-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:24:9-33:19
+119            android:name="androidx.camera.core.impl.MetadataHolderService"
+119-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:25:13-75
+120            android:enabled="false"
+120-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:26:13-36
+121            android:exported="false" >
+121-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:27:13-37
+122            <meta-data
+122-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:30:13-32:89
+123                android:name="androidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER"
+123-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:31:17-103
+124                android:value="androidx.camera.camera2.Camera2Config$DefaultProvider" />
+124-->[androidx.camera:camera-camera2:1.5.0-alpha03] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\274678b04f4bb689a3b979548b868ff2\transformed\camera-camera2-1.5.0-alpha03\AndroidManifest.xml:32:17-86
+125        </service>
+126        <service
+126-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:9:9-15:19
+127            android:name="com.google.mlkit.common.internal.MlKitComponentDiscoveryService"
+127-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:10:13-91
+128            android:directBootAware="true"
+128-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:17:13-43
+129            android:exported="false" >
+129-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:11:13-37
+130            <meta-data
+130-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:12:13-14:85
+131                android:name="com.google.firebase.components:com.google.mlkit.vision.barcode.internal.BarcodeRegistrar"
+131-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:13:17-120
+132                android:value="com.google.firebase.components.ComponentRegistrar" />
+132-->[com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\581b935e164dcacabbdbb2ce4ef30134\transformed\play-services-mlkit-barcode-scanning-18.3.1\AndroidManifest.xml:14:17-82
+133            <meta-data
+133-->[com.google.mlkit:vision-common:17.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b52293a8f551d2f43559dc263cf0a1f6\transformed\vision-common-17.3.0\AndroidManifest.xml:12:13-14:85
+134                android:name="com.google.firebase.components:com.google.mlkit.vision.common.internal.VisionCommonRegistrar"
+134-->[com.google.mlkit:vision-common:17.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b52293a8f551d2f43559dc263cf0a1f6\transformed\vision-common-17.3.0\AndroidManifest.xml:13:17-124
+135                android:value="com.google.firebase.components.ComponentRegistrar" />
+135-->[com.google.mlkit:vision-common:17.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b52293a8f551d2f43559dc263cf0a1f6\transformed\vision-common-17.3.0\AndroidManifest.xml:14:17-82
+136            <meta-data
+136-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:20:13-22:85
+137                android:name="com.google.firebase.components:com.google.mlkit.common.internal.CommonComponentRegistrar"
+137-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:21:17-120
+138                android:value="com.google.firebase.components.ComponentRegistrar" />
+138-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:22:17-82
+139        </service>
+140
+141        <provider
+141-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:9:9-13:38
+142            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+142-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:10:13-78
+143            android:authorities="com.hera.pharmacy.mlkitinitprovider"
+143-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:11:13-69
+144            android:exported="false"
+144-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:12:13-37
+145            android:initOrder="99" />
+145-->[com.google.mlkit:common:18.11.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\2a9f10bb8724f74a6c1557d876091246\transformed\common-18.11.0\AndroidManifest.xml:13:13-35
+146
+147        <activity
+147-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7f2a6f9c53750ea64820ca896c209ec5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:9-173
+148            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+148-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7f2a6f9c53750ea64820ca896c209ec5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:19-85
+149            android:exported="false"
+149-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7f2a6f9c53750ea64820ca896c209ec5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:146-170
+150            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+150-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7f2a6f9c53750ea64820ca896c209ec5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:86-145
+151
+152        <meta-data
+152-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7b0a58642c9550f60bab64b0d8524315\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:9-122
+153            android:name="com.google.android.gms.version"
+153-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7b0a58642c9550f60bab64b0d8524315\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:20-65
+154            android:value="@integer/google_play_services_version" />
+154-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\7b0a58642c9550f60bab64b0d8524315\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:66-119
+155
+156        <uses-library
+156-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:23:9-25:40
+157            android:name="androidx.window.extensions"
+157-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:24:13-54
+158            android:required="false" />
+158-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:25:13-37
+159        <uses-library
+159-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:26:9-28:40
+160            android:name="androidx.window.sidecar"
+160-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:27:13-51
+161            android:required="false" />
+161-->[androidx.window:window:1.5.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\abd4868df98897c0a8723ec88568d821\transformed\window-1.5.1\AndroidManifest.xml:28:13-37
+162
+163        <provider
+163-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
+164            android:name="androidx.startup.InitializationProvider"
+164-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
+165            android:authorities="com.hera.pharmacy.androidx-startup"
+165-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
+166            android:exported="false" >
+166-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
+167            <meta-data
+167-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+168                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+168-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+169                android:value="androidx.startup" />
+169-->[androidx.emoji2:emoji2:1.3.0] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bff1244b46c474e9bf2609c473f712c7\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+170            <meta-data
+170-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\dc05fd86f69e02e8b6b088de5cd06ec5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:29:13-31:52
+171                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+171-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\dc05fd86f69e02e8b6b088de5cd06ec5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:30:17-78
+172                android:value="androidx.startup" />
+172-->[androidx.lifecycle:lifecycle-process:2.8.7] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\dc05fd86f69e02e8b6b088de5cd06ec5\transformed\lifecycle-process-2.8.7\AndroidManifest.xml:31:17-49
+173            <meta-data
+173-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:29:13-31:52
+174                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+174-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:30:17-85
+175                android:value="androidx.startup" />
+175-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:31:17-49
+176        </provider>
+177
+178        <receiver
+178-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:34:9-52:20
+179            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+179-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:35:13-76
+180            android:directBootAware="false"
+180-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:36:13-44
+181            android:enabled="true"
+181-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:37:13-35
+182            android:exported="true"
+182-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:38:13-36
+183            android:permission="android.permission.DUMP" >
+183-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:39:13-57
+184            <intent-filter>
+184-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:40:13-42:29
+185                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+185-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:17-91
+185-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:41:25-88
+186            </intent-filter>
+187            <intent-filter>
+187-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:43:13-45:29
+188                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+188-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:17-85
+188-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:44:25-82
+189            </intent-filter>
+190            <intent-filter>
+190-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:46:13-48:29
+191                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+191-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:17-88
+191-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:47:25-85
+192            </intent-filter>
+193            <intent-filter>
+193-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:49:13-51:29
+194                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+194-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:17-95
+194-->[androidx.profileinstaller:profileinstaller:1.3.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\8dae2afe1f6992e8de8dd7eeb5932052\transformed\profileinstaller-1.3.1\AndroidManifest.xml:50:25-92
+195            </intent-filter>
+196        </receiver>
+197
+198        <service
+198-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:29:9-35:19
+199            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+199-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:30:13-103
+200            android:exported="false" >
+200-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:31:13-37
+201            <meta-data
+201-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:32:13-34:39
+202                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+202-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:33:17-94
+203                android:value="cct" />
+203-->[com.google.android.datatransport:transport-backend-cct:2.3.3] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\ff213d949009900f60717c5b7c441627\transformed\transport-backend-cct-2.3.3\AndroidManifest.xml:34:17-36
+204        </service>
+205        <service
+205-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:26:9-30:19
+206            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+206-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:27:13-117
+207            android:exported="false"
+207-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:28:13-37
+208            android:permission="android.permission.BIND_JOB_SERVICE" >
+208-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:29:13-69
+209        </service>
+210
+211        <receiver
+211-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:32:9-34:40
+212            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+212-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:33:13-132
+213            android:exported="false" />
+213-->[com.google.android.datatransport:transport-runtime:2.2.6] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\b2f7ea34837d3e5a877298422240209e\transformed\transport-runtime-2.2.6\AndroidManifest.xml:34:13-37
+214
+215        <meta-data
+215-->[com.facebook.soloader:soloader:0.12.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bdaea7880a3df0f3c1216b093f485fd9\transformed\soloader-0.12.1\AndroidManifest.xml:12:9-14:37
+216            android:name="com.facebook.soloader.enabled"
+216-->[com.facebook.soloader:soloader:0.12.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bdaea7880a3df0f3c1216b093f485fd9\transformed\soloader-0.12.1\AndroidManifest.xml:13:13-57
+217            android:value="false" />
+217-->[com.facebook.soloader:soloader:0.12.1] C:\Users\Al Rehman Computer\.gradle\caches\9.4.1\transforms\bdaea7880a3df0f3c1216b093f485fd9\transformed\soloader-0.12.1\AndroidManifest.xml:14:13-34
+218    </application>
+219
+220</manifest>

@@ -1,0 +1,168 @@
+CMake Warning in D:/Pharmacy-App/node_modules/@react-native-async-storage/async-storage/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnasyncstorage_autolinked_build/CMakeFiles/react_codegen_rnasyncstorage.dir/./
+
+  has 133 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/rnasyncstorage/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/@react-native-community/blur/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnblurview_autolinked_build/CMakeFiles/react_codegen_rnblurview.dir/./
+
+  has 125 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/rnblurview/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-haptic-feedback/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/RNHapticFeedbackSpec_autolinked_build/CMakeFiles/react_codegen_RNHapticFeedbackSpec.dir/./
+
+  has 145 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    RNHapticFeedbackSpec-generated.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-image-picker/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/RNImagePickerSpec_autolinked_build/CMakeFiles/react_codegen_RNImagePickerSpec.dir/./
+
+  has 139 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/RNImagePickerSpec/Props.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-reanimated/Common/NativeView/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnreanimated_autolinked_build/CMakeFiles/react_codegen_rnreanimated.dir/./
+
+  has 129 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    D_/Pharmacy-App/node_modules/react-native-reanimated/android/build/generated/source/codegen/jni/react/renderer/components/rnreanimated/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-share/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/RNShareSpec_autolinked_build/CMakeFiles/react_codegen_RNShareSpec.dir/./
+
+  has 127 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/RNShareSpec/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-vector-icons/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/RNVectorIconsSpec_autolinked_build/CMakeFiles/react_codegen_RNVectorIconsSpec.dir/./
+
+  has 139 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/RNVectorIconsSpec/EventEmitters.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-view-shot/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnviewshot_autolinked_build/CMakeFiles/react_codegen_rnviewshot.dir/./
+
+  has 125 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/rnviewshot/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-worklets/android/build/generated/source/codegen/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnworklets_autolinked_build/CMakeFiles/react_codegen_rnworklets.dir/./
+
+  has 125 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    react/renderer/components/rnworklets/ComponentDescriptors.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-gesture-handler/android/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rngesturehandler_codegen_autolinked_build/CMakeFiles/react_codegen_rngesturehandler_codegen.dir/./
+
+  has 153 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    build/generated/source/codegen/jni/rngesturehandler_codegen-generated.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir/./
+
+  has 135 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    D_/Pharmacy-App/node_modules/react-native-safe-area-context/common/cpp/react/renderer/components/safeareacontext/RNCSafeAreaViewShadowNode.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in D:/Pharmacy-App/node_modules/react-native-screens/android/src/main/jni/CMakeLists.txt:
+  The object file directory
+
+    D:/Pharmacy-App/android/app/.cxx/Debug/67303y3n/x86_64/rnscreens_autolinked_build/CMakeFiles/react_codegen_rnscreens.dir/./
+
+  has 123 characters.  The maximum full path to an object file is 180
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    D_/Pharmacy-App/node_modules/react-native-screens/common/cpp/react/renderer/components/rnscreens/RNSStackHeaderSubviewShadowNode.cpp.o
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
