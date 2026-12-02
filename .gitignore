@@ -52,3 +52,13 @@ ios/build/
 ios/Pods/
 # backups
 *.bak
+
+# Generated Android build files
+android/app/build/
+android/build/
+android/app/debug.keystore
+
+# Local backup files
+*.backup*
+*.bak*
+*backup*
