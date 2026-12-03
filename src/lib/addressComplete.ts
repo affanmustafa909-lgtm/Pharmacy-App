@@ -1,32 +1,44 @@
 import type { Address } from '../types';
 
-/** True when a saved address has every field required for home delivery + coverage. */
+/**
+ * Delivery-ready check aligned to the local Address schema
+ * (street / subCity / city / phone / map pin), while still accepting
+ * remote-shaped fields when present (houseNo / area / lat / lng / recipientName).
+ */
 export function isAddressComplete(address: Address | null | undefined): boolean {
   if (!address) return false;
   const phoneDigits = String(address.phone ?? '').replace(/\D/g, '');
+  const street = address.street?.trim() || address.houseNo?.trim() || '';
+  const area = address.subCity?.trim() || address.area?.trim() || '';
+  const city = address.city?.trim() || '';
+  const line = address.line?.trim() || '';
+  const lat = address.latitude ?? address.lat ?? null;
+  const lng = address.longitude ?? address.lng ?? null;
+  const hasPlace = Boolean(street || area || city || line);
   return Boolean(
-    address.recipientName?.trim() &&
-      phoneDigits.length >= 8 &&
-      address.houseNo?.trim() &&
-      address.street?.trim() &&
-      address.area?.trim() &&
-      address.city?.trim() &&
-      address.lat != null &&
-      address.lng != null &&
-      Number.isFinite(address.lat) &&
-      Number.isFinite(address.lng),
+    phoneDigits.length >= 8 &&
+      hasPlace &&
+      city &&
+      lat != null &&
+      lng != null &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lng),
   );
 }
 
 export function missingAddressFields(address: Address | null | undefined): string[] {
   if (!address) return ['address'];
   const missing: string[] = [];
-  if (!address.recipientName?.trim()) missing.push('recipient name');
   if (String(address.phone ?? '').replace(/\D/g, '').length < 8) missing.push('phone');
-  if (!address.houseNo?.trim()) missing.push('house / flat');
-  if (!address.street?.trim()) missing.push('street');
-  if (!address.area?.trim()) missing.push('area');
+  const street = address.street?.trim() || address.houseNo?.trim() || '';
+  if (!street && !address.line?.trim()) missing.push('street');
+  const area = address.subCity?.trim() || address.area?.trim() || '';
+  if (!area && !address.city?.trim() && !address.line?.trim()) missing.push('area');
   if (!address.city?.trim()) missing.push('city');
-  if (address.lat == null || address.lng == null) missing.push('map pin');
+  const lat = address.latitude ?? address.lat ?? null;
+  const lng = address.longitude ?? address.lng ?? null;
+  if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    missing.push('map pin');
+  }
   return missing;
 }

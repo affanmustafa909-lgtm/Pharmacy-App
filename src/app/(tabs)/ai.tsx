@@ -2,6 +2,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -14,14 +15,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/context/AppContext';
+import { chatWithHeraAi } from '@/lib/api';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { ChatMessage } from '@/types';
 
 export default function AiChatScreen() {
   const insets = useSafeAreaInsets();
-  const { mobileConfig, products, orderCount, selectedStore } = useApp();
+  const { mobileConfig, selectedStoreId } = useApp();
   const [messages, setMessages] = useState<ChatMessage[]>(mobileConfig.aiMessages);
   const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [banner, setBanner] = useState('');
 
   useEffect(() => {
     setMessages(mobileConfig.aiMessages);
@@ -29,47 +33,49 @@ export default function AiChatScreen() {
 
   const send = () => {
     const text = draft.trim();
-    if (!text) return;
-    const lower = text.toLowerCase();
+    if (!text || sending) return;
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
       text,
     };
-    let replyText =
-      'I can help with catalog search, stock, and orders. For medicine or dosage advice, talk to a pharmacist.';
-    if (/(dose|dosage|side effect|take|mg|tablet)/.test(lower)) {
-      replyText =
-        'That sounds like a medicine or dosage question. Please talk to a pharmacist for personalized guidance. Tap Talk to pharmacist below.';
-    } else if (/(order|track|delivery|pickup)/.test(lower)) {
-      replyText = `You currently have ${orderCount} order(s) on file. Open My orders to buy again, track, or download a receipt.`;
-    } else if (/(stock|available|nearby|store)/.test(lower)) {
-      replyText = selectedStore
-        ? `You're shopping at ${selectedStore.name}. Search the catalog or open a product to check nearby store availability.`
-        : 'Choose a pharmacy first, then I can help check stock.';
-    } else {
-      const hit = products.find(
-        (product) =>
-          product.name.toLowerCase().includes(lower) ||
-          product.genericName?.toLowerCase().includes(lower) ||
-          product.brand.toLowerCase().includes(lower),
-      );
-      if (hit) {
-        replyText = `${hit.name}${hit.genericName ? ` (${hit.genericName})` : ''} is ${
-          hit.inStock ? `in stock for ${hit.price.toFixed(2)}` : 'currently out of stock'
-        }${hit.rxRequired ? ' and needs a verified prescription' : ''}. I can open the product page for you.`;
-      } else {
-        replyText =
-          'Try searching by brand or generic name. I can also help with stock checks and order status, or route dosage questions to a pharmacist.';
-      }
-    }
-    const reply: ChatMessage = {
-      id: `a-${Date.now()}`,
-      role: 'assistant',
-      text: replyText,
-    };
-    setMessages((prev) => [...prev, userMsg, reply]);
+    setMessages((prev) => [...prev, userMsg]);
     setDraft('');
+    setSending(true);
+    setBanner('');
+    void chatWithHeraAi({
+      message: text,
+      storeId: selectedStoreId || undefined,
+    })
+      .then((result) => {
+        if (!result.available) {
+          setBanner('Hera AI provider is not configured on the server.');
+        } else {
+          setBanner('');
+        }
+        const reply: ChatMessage = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          text: result.reply,
+        };
+        setMessages((prev) => [...prev, reply]);
+        if (result.safety.redirectedToPharmacist) {
+          setBanner((prev) => prev || 'For clinical advice, use Talk to pharmacist.');
+        }
+      })
+      .catch((err: unknown) => {
+        const reply: ChatMessage = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          text:
+            err instanceof Error
+              ? `I could not reach Hera AI (${err.message}). Try again, or talk to a pharmacist.`
+              : 'I could not reach Hera AI. Try again, or talk to a pharmacist.',
+        };
+        setMessages((prev) => [...prev, reply]);
+        setBanner('Hera AI request failed.');
+      })
+      .finally(() => setSending(false));
   };
 
   return (
@@ -92,12 +98,18 @@ export default function AiChatScreen() {
             <Ionicons name="scan-outline" size={16} color={colors.text} />
             <Text style={styles.scanText}>Scan Rx</Text>
           </Pressable>
-          <Pressable onPress={() => router.push('/prescriptions')} style={styles.scanLink}>
+          <Pressable onPress={() => router.push('/pharmacist-chat')} style={styles.scanLink}>
             <Ionicons name="chatbubbles-outline" size={16} color={colors.text} />
             <Text style={styles.scanText}>Talk to pharmacist</Text>
           </Pressable>
         </View>
       </View>
+
+      {banner ? (
+        <View style={styles.banner}>
+          <Text style={styles.bannerText}>{banner}</Text>
+        </View>
+      ) : null}
 
       <FlatList
         data={messages}
@@ -133,9 +145,14 @@ export default function AiChatScreen() {
             style={styles.input}
             onSubmitEditing={send}
             returnKeyType="send"
+            editable={!sending}
           />
-          <Pressable onPress={send} style={styles.send}>
-            <Ionicons name="send" size={16} color={colors.primaryContrast} />
+          <Pressable onPress={send} style={[styles.send, sending && { opacity: 0.6 }]} disabled={sending}>
+            {sending ? (
+              <ActivityIndicator color={colors.primaryContrast} />
+            ) : (
+              <Ionicons name="send" size={16} color={colors.primaryContrast} />
+            )}
           </Pressable>
         </View>
       </View>
@@ -189,6 +206,19 @@ const styles = StyleSheet.create({
   scanText: {
     fontWeight: '600',
     color: colors.text,
+  },
+  banner: {
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radii.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  bannerText: {
+    color: colors.accentDark,
+    fontSize: 12,
+    fontWeight: '600',
   },
   list: {
     paddingHorizontal: spacing.xl,

@@ -56,9 +56,7 @@ export function PrimaryButton({
               style={styles.icon}
             />
           ) : null}
-          <Text style={[styles.label, isOutline && styles.outlineLabel]} numberOfLines={1}>
-            {label}
-          </Text>
+          <Text style={[styles.label, isOutline && styles.outlineLabel]}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -87,8 +85,6 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.button,
-    color: colors.primaryContrast,
-    fontWeight: '700',
   },
   outlineLabel: {
     color: colors.text,

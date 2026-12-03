@@ -16,32 +16,26 @@ type Target =
       params?: RootStackParamList[Exclude<keyof RootStackParamList, 'Tabs'>];
     };
 
-type AuthReturnTo = NonNullable<RootStackParamList['Auth']> extends { returnTo?: infer R } ? R : never;
-
-const AUTH_RETURN_TO = new Set<string>([
-  'Checkout',
-  'Orders',
-  'Addresses',
-  'Reminders',
-  'Prescriptions',
-  'Notifications',
-  'Pharmacies',
-  'Profile',
-  'Scan',
-  'Tabs',
-]);
-
-function parseAuthReturnTo(raw: string | null): AuthReturnTo {
-  if (raw && AUTH_RETURN_TO.has(raw)) return raw as AuthReturnTo;
-  return 'Checkout';
-}
-
 function parse(path: string): Target {
-  const [clean, query = ''] = path.split('?');
-  const queryParams = new URLSearchParams(query);
+  const [clean, queryString = ''] = path.split('?');
+  const query = new URLSearchParams(queryString);
   const product = clean.match(/^\/product\/([^/]+)/);
   if (product) {
     return { kind: 'stack', name: 'Product', params: { id: product[1] } };
+  }
+  const writeReview = clean.match(/^\/reviews\/write(?:\/([^/]+))?$/);
+  if (writeReview) {
+    const fromPath = writeReview[1] ? decodeURIComponent(writeReview[1]) : '';
+    const orderNumber = fromPath || query.get('orderNumber') || '';
+    const storeName = query.get('storeName') || undefined;
+    return {
+      kind: 'stack',
+      name: 'WriteReview',
+      params: { orderNumber, storeName: storeName || undefined },
+    };
+  }
+  if (clean === '/reviews' || clean === '/my-reviews') {
+    return { kind: 'stack', name: 'MyReviews' };
   }
   if (clean === '/' || clean === '/(tabs)' || clean === '/(tabs)/index') {
     return { kind: 'tab', screen: 'index' };
@@ -57,47 +51,99 @@ function parse(path: string): Target {
   }
   if (clean === '/scan') return { kind: 'stack', name: 'Scan' };
   if (clean === '/search') return { kind: 'stack', name: 'Search' };
-  if (clean === '/auth' || clean === '/login' || clean === '/signup') {
-    return {
-      kind: 'stack',
-      name: 'Auth',
-      params: {
-        mode: clean === '/signup' ? 'signup' : 'signin',
-        returnTo: parseAuthReturnTo(queryParams.get('returnTo')),
-      },
-    };
-  }
   if (clean === '/checkout') return { kind: 'stack', name: 'Checkout' };
   if (clean === '/order-success') return { kind: 'stack', name: 'OrderSuccess' };
   if (clean === '/track-order') {
+    const orderNumber = query.get('orderNumber') || undefined;
+    const orderId = query.get('orderId') || undefined;
     return {
       kind: 'stack',
       name: 'TrackOrder',
-      params: { orderId: queryParams.get('orderId') || undefined },
+      params: orderNumber || orderId ? { orderNumber, orderId } : undefined,
     };
+  }
+  if (clean === '/receipt') {
+    const orderId = query.get('orderId') || query.get('orderNumber') || '';
+    return { kind: 'stack', name: 'Receipt', params: { orderId } };
+  }
+  if (clean === '/account-settings') {
+    return { kind: 'stack', name: 'AccountSettings' };
+  }
+  if (clean === '/order-chat') {
+    const orderNumber = query.get('orderNumber') || '';
+    return { kind: 'stack', name: 'OrderChat', params: { orderNumber } };
   }
   if (clean === '/pharmacies') return { kind: 'stack', name: 'Pharmacies' };
   if (clean === '/reminders') return { kind: 'stack', name: 'Reminders' };
+  if (clean === '/addresses/map' || clean.startsWith('/addresses/map/')) {
+    const latitude = query.get('latitude');
+    const longitude = query.get('longitude');
+    return {
+      kind: 'stack',
+      name: 'AddressMap',
+      params: {
+        latitude: latitude != null && latitude !== '' ? Number(latitude) : undefined,
+        longitude: longitude != null && longitude !== '' ? Number(longitude) : undefined,
+      },
+    };
+  }
   if (clean === '/addresses') {
+    const fromMap = query.get('fromMap') || undefined;
+    const completeId = query.get('completeId') || undefined;
+    const returnTo = query.get('returnTo') === 'Checkout' ? ('Checkout' as const) : undefined;
+    if (!fromMap && !completeId && !returnTo) return { kind: 'stack', name: 'Addresses' };
     return {
       kind: 'stack',
       name: 'Addresses',
       params: {
-        completeId: queryParams.get('completeId') || undefined,
-        returnTo: queryParams.get('returnTo') === 'Checkout' ? 'Checkout' : undefined,
+        fromMap,
+        completeId,
+        returnTo,
+        latitude: query.get('latitude') || undefined,
+        longitude: query.get('longitude') || undefined,
+        street: query.get('street') || undefined,
+        subCity: query.get('subCity') || undefined,
+        city: query.get('city') || undefined,
+        state: query.get('state') || undefined,
+        country: query.get('country') || undefined,
+        postalCode: query.get('postalCode') || undefined,
+        line: query.get('line') || undefined,
       },
     };
   }
-  if (clean === '/account-settings') return { kind: 'stack', name: 'AccountSettings' };
   if (clean === '/prescriptions') return { kind: 'stack', name: 'Prescriptions' };
   if (clean === '/notifications') return { kind: 'stack', name: 'Notifications' };
   if (clean === '/orders') return { kind: 'stack', name: 'Orders' };
-  if (clean === '/receipt') {
+  if (clean === '/favorites') return { kind: 'stack', name: 'Favorites' };
+  const reorder = clean.match(/^\/reorder(?:\/([^/]+))?$/);
+  if (reorder || clean === '/reorder') {
+    const fromPath = reorder?.[1] ? decodeURIComponent(reorder[1]) : '';
+    const orderNumber = fromPath || query.get('orderNumber') || '';
+    const sku = query.get('sku') || undefined;
     return {
       kind: 'stack',
-      name: 'Receipt',
-      params: { orderId: queryParams.get('orderId') || '' },
+      name: 'Reorder',
+      params: { orderNumber, sku: sku || undefined },
     };
+  }
+  if (clean === '/pharmacist-chat' || clean === '/messages') {
+    const storeId = query.get('storeId') || undefined;
+    const storeName = query.get('storeName') || undefined;
+    return {
+      kind: 'stack',
+      name: 'PharmacistChat',
+      params: storeId || storeName ? { storeId, storeName } : undefined,
+    };
+  }
+  if (clean === '/sign-in' || clean === '/login' || clean === '/auth') {
+    return { kind: 'stack', name: 'SignIn' };
+  }
+  if (clean === '/sign-up' || clean === '/register') {
+    return { kind: 'stack', name: 'SignUp' };
+  }
+  if (clean === '/forgot-password' || clean === '/auth/forgot') {
+    const email = query.get('email') || undefined;
+    return { kind: 'stack', name: 'ForgotPassword', params: email ? { email } : undefined };
   }
   return { kind: 'tab', screen: 'index' };
 }

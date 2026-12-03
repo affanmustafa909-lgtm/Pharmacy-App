@@ -2,8 +2,6 @@ import { router } from '@/navigation/router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  PermissionsAndroid,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,48 +13,42 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { useApp } from '@/context/AppContext';
 import {
+  completeReminder,
   createReminder,
+  createReorderReminder,
   deleteReminder,
+  loadReminderPreferences,
   loadReminders,
   snoozeReminder,
   toggleReminder,
   updateReminder,
+  updateReminderPreferences,
 } from '@/lib/api';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { Reminder } from '@/types';
 
-async function ensureNotificationPermission(): Promise<'granted' | 'denied' | 'unavailable'> {
-  if (Platform.OS !== 'android') return 'granted';
-  try {
-    const granted = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-      {
-        title: 'Refill reminders',
-        message: 'Hera needs notification permission to remind you about refills.',
-        buttonPositive: 'Allow',
-        buttonNegative: 'Not now',
-      },
-    );
-    return granted === PermissionsAndroid.RESULTS.GRANTED ? 'granted' : 'denied';
-  } catch {
-    return 'unavailable';
-  }
-}
+const INTERVAL_OPTIONS = [
+  { label: '7 days', days: 7 },
+  { label: '14 days', days: 14 },
+  { label: '30 days', days: 30 },
+  { label: '60 days', days: 60 },
+];
 
 export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
-  const { lastOrder } = useApp();
   const [items, setItems] = useState<Reminder[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
-  const [permissionNote, setPermissionNote] = useState('');
+  const [message, setMessage] = useState('');
   const [medicine, setMedicine] = useState('');
   const [time, setTime] = useState('8:00 AM');
   const [frequency, setFrequency] = useState('Once daily');
-  const [orderNumber, setOrderNumber] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [reorderMedicine, setReorderMedicine] = useState('');
+  const [intervalDays, setIntervalDays] = useState(30);
+  const [reorderRemindersEnabled, setReorderRemindersEnabled] = useState(true);
+  const [prefsLoading, setPrefsLoading] = useState(true);
 
   const refresh = () => {
     setStatus('loading');
@@ -73,23 +65,95 @@ export default function RemindersScreen() {
 
   useEffect(() => {
     refresh();
-    void ensureNotificationPermission().then((result) => {
-      if (result === 'denied') {
-        setPermissionNote(
-          'Notifications are off. Reminders are saved, but this device will not alert you until permission is allowed in Settings.',
-        );
-      } else if (result === 'unavailable') {
-        setPermissionNote('Notification permission is unavailable on this build. Reminders still sync to your account.');
-      }
-    });
+    setPrefsLoading(true);
+    void loadReminderPreferences()
+      .then((prefs) => setReorderRemindersEnabled(prefs.reorderRemindersEnabled))
+      .catch(() => setReorderRemindersEnabled(true))
+      .finally(() => setPrefsLoading(false));
   }, []);
+
+  const doseItems = items.filter((item) => (item.kind || 'dose') !== 'reorder');
+  const reorderItems = items.filter((item) => item.kind === 'reorder');
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
       <ScreenHeader title="Reminders" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.form, shadows.soft]}>
-          <Text style={styles.formTitle}>{editingId ? 'Edit reminder' : 'New refill reminder'}</Text>
+          <Text style={styles.formTitle}>Reorder reminder notifications</Text>
+          <View style={styles.prefRow}>
+            <Text style={styles.meta}>In-app “time to reorder” alerts</Text>
+            <Switch
+              value={reorderRemindersEnabled}
+              disabled={prefsLoading}
+              onValueChange={(value) => {
+                setReorderRemindersEnabled(value);
+                void updateReminderPreferences({ reorderRemindersEnabled: value })
+                  .then(() =>
+                    setMessage(
+                      value
+                        ? 'Reorder reminders enabled.'
+                        : 'Reorder reminders disabled. Other alerts are unchanged.',
+                    ),
+                  )
+                  .catch((err: unknown) => {
+                    setReorderRemindersEnabled(!value);
+                    setError(err instanceof Error ? err.message : 'Could not save preference');
+                  });
+              }}
+              trackColor={{ true: colors.accent, false: '#D1D1D6' }}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.form, shadows.soft]}>
+          <Text style={styles.formTitle}>Remind me to reorder</Text>
+          <TextInput
+            style={styles.input}
+            value={reorderMedicine}
+            onChangeText={setReorderMedicine}
+            placeholder="Product or medicine name"
+            placeholderTextColor={colors.textMuted}
+          />
+          <View style={styles.chipRow}>
+            {INTERVAL_OPTIONS.map((option) => (
+              <Pressable
+                key={option.days}
+                style={[styles.chip, intervalDays === option.days && styles.chipOn]}
+                onPress={() => setIntervalDays(option.days)}
+              >
+                <Text style={[styles.chipText, intervalDays === option.days && styles.chipTextOn]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable
+            style={styles.saveBtn}
+            onPress={() => {
+              if (!reorderMedicine.trim()) return;
+              const due = new Date(Date.now() + intervalDays * 24 * 60 * 60 * 1000);
+              void createReorderReminder({
+                medicine: reorderMedicine.trim(),
+                intervalDays,
+                dueAt: due.toISOString(),
+              })
+                .then(() => {
+                  setReorderMedicine('');
+                  setMessage(`Reorder reminder set for ${intervalDays} days.`);
+                  refresh();
+                })
+                .catch((err: unknown) =>
+                  setError(err instanceof Error ? err.message : 'Could not create reorder reminder'),
+                );
+            }}
+          >
+            <Text style={styles.saveText}>Add reorder reminder</Text>
+          </Pressable>
+        </View>
+
+        <View style={[styles.form, shadows.soft]}>
+          <Text style={styles.formTitle}>{editingId ? 'Edit dose reminder' : 'New dose reminder'}</Text>
           <TextInput
             style={styles.input}
             value={medicine}
@@ -111,70 +175,113 @@ export default function RemindersScreen() {
             placeholder="Frequency"
             placeholderTextColor={colors.textMuted}
           />
-          <TextInput
-            style={styles.input}
-            value={orderNumber}
-            onChangeText={setOrderNumber}
-            placeholder="Link past order # (optional)"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="characters"
-          />
-          {lastOrder?.id && !editingId ? (
-            <Pressable onPress={() => setOrderNumber(lastOrder.id)}>
-              <Text style={styles.link}>Use last order {lastOrder.id}</Text>
-            </Pressable>
-          ) : null}
           <Pressable
             style={styles.saveBtn}
             onPress={() => {
-              if (!medicine.trim()) {
-                setError('Enter a medicine name.');
-                return;
-              }
-              void (async () => {
-                const permission = await ensureNotificationPermission();
-                if (permission === 'denied') {
-                  setPermissionNote(
-                    'Notifications denied. Reminder will still be saved to your account.',
-                  );
-                }
-                const payload = {
-                  medicine: medicine.trim(),
-                  time: time.trim() || '8:00 AM',
-                  frequency: frequency.trim() || 'Once daily',
-                  orderNumber: orderNumber.trim() || undefined,
-                  productId: lastOrder?.items?.[0]?.productId || undefined,
-                };
-                try {
-                  if (editingId) await updateReminder(editingId, payload);
-                  else await createReminder(payload);
+              if (!medicine.trim()) return;
+              const payload = {
+                medicine: medicine.trim(),
+                time: time.trim() || '8:00 AM',
+                frequency: frequency.trim() || 'Once daily',
+              };
+              const action = editingId
+                ? updateReminder(editingId, payload)
+                : createReminder(payload);
+              void action
+                .then(() => {
                   setMedicine('');
-                  setOrderNumber('');
                   setEditingId(null);
-                  setError('');
                   refresh();
-                } catch (err: unknown) {
-                  setError(err instanceof Error ? err.message : 'Could not save reminder');
-                }
-              })();
+                })
+                .catch((err: unknown) =>
+                  setError(err instanceof Error ? err.message : 'Could not save reminder'),
+                );
             }}
           >
-            <Text style={styles.saveText}>{editingId ? 'Save changes' : 'Add reminder'}</Text>
+            <Text style={styles.saveText}>{editingId ? 'Save changes' : 'Add dose reminder'}</Text>
           </Pressable>
         </View>
 
-        {permissionNote ? <Text style={styles.warn}>{permissionNote}</Text> : null}
+        {message ? <Text style={styles.info}>{message}</Text> : null}
         {status === 'loading' ? <ActivityIndicator color={colors.accent} /> : null}
-        {status === 'error' || error ? <Text style={styles.meta}>{error}</Text> : null}
-        {status === 'error' ? (
-          <Pressable onPress={refresh}>
-            <Text style={styles.link}>Retry</Text>
-          </Pressable>
-        ) : null}
-        {status === 'ready' && items.length === 0 ? (
+        {status === 'error' || error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {reorderItems.length > 0 ? <Text style={styles.section}>Reorder reminders</Text> : null}
+        {reorderItems.map((item) => (
+          <View key={item.id} style={[styles.card, shadows.soft]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>{item.medicine}</Text>
+              <Text style={styles.meta}>
+                {item.frequency}
+                {item.nextFireAt ? ` · next ${new Date(item.nextFireAt).toLocaleString()}` : ''}
+                {item.snoozedUntil ? ` · snoozed until ${new Date(item.snoozedUntil).toLocaleString()}` : ''}
+              </Text>
+              <View style={styles.actions}>
+                <Pressable onPress={() => void snoozeReminder(item.id, 4).then(refresh)}>
+                  <Text style={styles.link}>Snooze 4h</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    void completeReminder(item.id)
+                      .then(() => {
+                        setMessage('Reorder reminder completed.');
+                        refresh();
+                      })
+                      .catch((err: unknown) =>
+                        setError(err instanceof Error ? err.message : 'Could not complete reminder'),
+                      );
+                  }}
+                >
+                  <Text style={styles.link}>Complete</Text>
+                </Pressable>
+                {item.productId ? (
+                  <Pressable onPress={() => router.push(`/product/${item.productId}`)}>
+                    <Text style={styles.link}>Open product</Text>
+                  </Pressable>
+                ) : null}
+                {item.orderNumber ? (
+                  <Pressable
+                    onPress={() =>
+                      router.push(`/reorder/${encodeURIComponent(item.orderNumber || '')}`)
+                    }
+                  >
+                    <Text style={styles.link}>Reorder</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable onPress={() => router.push('/orders')}>
+                    <Text style={styles.link}>Orders</Text>
+                  </Pressable>
+                )}
+                <Pressable onPress={() => void deleteReminder(item.id).then(refresh)}>
+                  <Text style={[styles.link, { color: colors.danger }]}>Delete</Text>
+                </Pressable>
+              </View>
+            </View>
+            <Switch
+              value={item.enabled}
+              onValueChange={() => {
+                void toggleReminder(item.id)
+                  .then((updated) => {
+                    setItems((prev) =>
+                      prev.map((reminder) =>
+                        reminder.id === item.id ? { ...reminder, enabled: updated.enabled } : reminder,
+                      ),
+                    );
+                  })
+                  .catch((err: unknown) =>
+                    setError(err instanceof Error ? err.message : 'Could not update the reminder'),
+                  );
+              }}
+              trackColor={{ true: colors.accent, false: '#D1D1D6' }}
+            />
+          </View>
+        ))}
+
+        <Text style={styles.section}>Dose reminders</Text>
+        {status === 'ready' && doseItems.length === 0 && reorderItems.length === 0 ? (
           <Text style={styles.meta}>No reminders yet.</Text>
         ) : null}
-        {items.map((item) => (
+        {doseItems.map((item) => (
           <View key={item.id} style={[styles.card, shadows.soft]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{item.medicine}</Text>
@@ -189,32 +296,12 @@ export default function RemindersScreen() {
                     setMedicine(item.medicine);
                     setTime(item.time);
                     setFrequency(item.frequency);
-                    setOrderNumber(item.orderNumber ?? '');
                   }}
                 >
                   <Text style={styles.link}>Edit</Text>
                 </Pressable>
-                <Pressable
-                  onPress={() => {
-                    void snoozeReminder(item.id, 4)
-                      .then(refresh)
-                      .catch((err: unknown) =>
-                        setError(err instanceof Error ? err.message : 'Could not snooze'),
-                      );
-                  }}
-                >
+                <Pressable onPress={() => void snoozeReminder(item.id, 4).then(refresh)}>
                   <Text style={styles.link}>Snooze 4h</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    void updateReminder(item.id, { enabled: false })
-                      .then(refresh)
-                      .catch((err: unknown) =>
-                        setError(err instanceof Error ? err.message : 'Could not disable'),
-                      );
-                  }}
-                >
-                  <Text style={styles.link}>Disable</Text>
                 </Pressable>
                 {item.productId ? (
                   <Pressable onPress={() => router.push(`/product/${item.productId}`)}>
@@ -226,11 +313,7 @@ export default function RemindersScreen() {
                     <Text style={styles.link}>Past order</Text>
                   </Pressable>
                 ) : null}
-                <Pressable
-                  onPress={() => {
-                    void deleteReminder(item.id).then(refresh);
-                  }}
-                >
+                <Pressable onPress={() => void deleteReminder(item.id).then(refresh)}>
                   <Text style={[styles.link, { color: colors.danger }]}>Delete</Text>
                 </Pressable>
               </View>
@@ -264,6 +347,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.xl, gap: spacing.md, paddingBottom: 40 },
   form: { backgroundColor: colors.surface, borderRadius: radii.xl, padding: spacing.lg, gap: 10 },
   formTitle: { fontWeight: '700', color: colors.text },
+  prefRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -272,6 +356,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     color: colors.text,
   },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  chipOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  chipText: { color: colors.textSecondary, fontWeight: '600', fontSize: 12 },
+  chipTextOn: { color: colors.accentDark },
   saveBtn: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
@@ -279,6 +374,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveText: { color: colors.primaryContrast, fontWeight: '700' },
+  section: { marginTop: 8, fontWeight: '700', color: colors.text, fontSize: 15 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -288,8 +384,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   name: { fontWeight: '700', color: colors.text, fontSize: 16 },
-  meta: { marginTop: 4, color: colors.textSecondary, fontSize: 13 },
-  warn: { color: colors.danger, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  meta: { marginTop: 4, color: colors.textSecondary, fontSize: 13, flex: 1 },
+  info: { color: colors.accentDark, fontWeight: '600', fontSize: 13 },
+  error: { color: colors.danger, fontWeight: '600', fontSize: 13 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
   link: { color: colors.accentDark, fontWeight: '700', fontSize: 12 },
 });

@@ -57,7 +57,7 @@ export function ProductCard({ product, width = 270 }: Props) {
 
       <Pressable
         onPress={() => {
-          void toggleFavorite(product.id).catch(() => undefined);
+          void toggleFavorite(product.id);
         }}
         style={[styles.heart, shadows.soft]}
         hitSlop={8}

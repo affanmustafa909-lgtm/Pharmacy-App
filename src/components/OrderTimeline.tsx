@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
-  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -69,7 +68,7 @@ export function OrderTimeline({ steps, activeIndex }: Props) {
         return (
           <Animated.View
             key={step.id}
-            entering={FadeIn.delay(80 + index * 60).duration(280).reduceMotion(ReduceMotion.Never)}
+            entering={FadeIn.delay(80 + index * 60).duration(280)}
             style={styles.row}
           >
             <View style={styles.rail}>

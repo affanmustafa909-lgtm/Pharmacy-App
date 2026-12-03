@@ -37,7 +37,6 @@ export default function CartScreen() {
     catalogStatus,
     catalogError,
     refreshCatalog,
-    beginCheckout,
   } = useApp();
   const [code, setCode] = useState(activePromo?.code ?? '');
   const [promoError, setPromoError] = useState('');
@@ -162,10 +161,7 @@ export default function CartScreen() {
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 72 }]}>
           <PrimaryButton
             label={`Checkout · ${formatMoney(total)}`}
-            onPress={() => {
-              const next = beginCheckout();
-              router.push(next === 'auth' ? '/auth?returnTo=Checkout' : '/checkout');
-            }}
+            onPress={() => router.push('/checkout')}
           />
         </View>
       ) : null}

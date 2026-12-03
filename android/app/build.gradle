@@ -4,6 +4,8 @@ apply plugin: "com.facebook.react"
 
 react {
     autolinkLibrariesWithApp()
+    // Keep debug as a debuggable variant so Gradle skips createBundle* (OOM on this machine).
+    // JS is pre-bundled into src/main/assets/index.android.bundle and loaded with HERA_USE_METRO=false.
 }
 
 def enableProguardInReleaseBuilds = false
@@ -15,17 +17,27 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.hera.pharmacy"
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.hera.pharmacy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // false = load embedded bundle (stable on device). true = Metro Fast Refresh.
+        buildConfigField "boolean", "HERA_USE_METRO", "false"
 
         externalNativeBuild {
             cmake {
-                arguments "-DCMAKE_OBJECT_PATH_MAX=180"
+                arguments "-DCMAKE_OBJECT_PATH_MAX=230"
             }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory "E:/cxx"
         }
     }
     signingConfigs {

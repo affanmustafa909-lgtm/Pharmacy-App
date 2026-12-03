@@ -32,7 +32,7 @@ type Props = {
   progress: SharedValue<number>;
   distanceKm: number;
   etaLabel: string;
-  riderName: string;
+  riderName: string | null;
   onCall: () => void;
 };
 
@@ -176,10 +176,14 @@ export function TrackingMap({
           )}
           <View style={styles.riderBar}>
             <View style={styles.riderAvatar}>
-              <Text style={styles.riderInitial}>A</Text>
+              <Text style={styles.riderInitial}>
+                {(riderName?.trim()?.[0] || '?').toUpperCase()}
+              </Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.riderName}>{riderName} · Hera Rider</Text>
+              <Text style={styles.riderName}>
+                {riderName?.trim() ? `${riderName.trim()} · Hera Rider` : 'Rider not assigned yet'}
+              </Text>
               <Text style={styles.riderEta}>{etaLabel}</Text>
             </View>
             <Pressable onPress={onCall} style={styles.call} hitSlop={8}>

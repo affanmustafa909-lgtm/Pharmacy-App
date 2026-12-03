@@ -7,7 +7,7 @@ export const colors = {
   textMuted: '#A0A0A4',
   border: '#E5E5E5',
   borderStrong: '#1A1A1A',
-  primary: '#171A18',
+  primary: '#111111',
   primaryContrast: '#FFFFFF',
   accent: '#2DB8A8',
   accentSoft: '#E6F7F5',
