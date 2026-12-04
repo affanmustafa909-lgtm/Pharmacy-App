@@ -1,52 +1,64 @@
-# Dependencies
+# dependencies
 node_modules/
-.pnp
-.pnp.js
 
-# Build / cache
+# caches / old export output
+.expo/
 dist/
 dist-web/
 web-build/
-.expo/
-.metro-health-check*
-*.tsbuildinfo
-.turbo/
-.vite/
+expo-env.d.ts
 
-# Env & secrets
-.env
-.env.*
-!.env.example
-*.pem
+# editor / local agent
+.cursor/
+.claude/
+
+# Native
+.kotlin/
+*.orig.*
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
 
-# Logs & OS
-*.log
+# Metro
+.metro-health-check*
+
+# debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+
+# OS
 .DS_Store
 Thumbs.db
+*.pem
 
-# Backend uploads (keep placeholder)
-backend/uploads/**
-!backend/uploads/.gitkeep
+# local env files
+.env
+.env.*
+!.env.example
+.env*.local
 
-# Android / native
-mobile/android/app/build/
-mobile/android/app/.cxx/
-mobile/android/.gradle/
-mobile/android/local.properties
-.kotlin/
+# typescript
+*.tsbuildinfo
 
-# Editor / local
-.idea/
-.vscode/
-*.local
-ui.xml
-ui2.xml
-ui3.xml
+# Native build outputs
+android/app/build/
+android/app/.cxx/
+android/.gradle/
+android/build/
+ios/build/
+ios/Pods/
+# backups
+*.bak
+
+# Generated Android build files
+android/app/build/
+android/build/
+android/app/debug.keystore
+
+# Local backup files
+*.backup*
+*.bak*
+*backup*
