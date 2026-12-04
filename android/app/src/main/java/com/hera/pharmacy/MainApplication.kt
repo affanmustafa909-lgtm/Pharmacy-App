@@ -1,4 +1,4 @@
-﻿package com.hera.pharmacy
+package com.hera.pharmacy
 
 import android.app.Application
 import com.facebook.react.PackageList
@@ -16,8 +16,9 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           // Packages that cannot be autolinked yet can be added manually here.
         },
-      // Embedded assets bundle includes checkout card payment simulation.
-      useDevSupport = BuildConfig.DEBUG,
+      // When false, JS loads from assets://index.android.bundle instead of Metro.
+      // Prevents repeating "Unable to load script" when adb reverse to :8081 drops.
+      useDevSupport = BuildConfig.HERA_USE_METRO,
     )
   }
 
@@ -26,4 +27,3 @@ class MainApplication : Application(), ReactApplication {
     loadReactNative(this)
   }
 }
-

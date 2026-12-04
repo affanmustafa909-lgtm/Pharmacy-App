@@ -1,4 +1,5 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -51,28 +52,41 @@ export default function PharmaciesScreen() {
         {pharmacies.map((pharmacy) => {
           const selected = pharmacy.id === selectedStoreId;
           return (
-            <Pressable
-              key={pharmacy.id}
-              onPress={() => setSelectedStoreId(pharmacy.id)}
-              style={[styles.card, shadows.soft, selected && styles.selected]}
-            >
-              <View style={styles.icon}>
-                <Ionicons name="storefront" size={18} color={colors.accentDark} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{pharmacy.name}</Text>
-                <Text style={styles.meta}>{pharmacy.address}</Text>
-                <Text style={styles.meta}>
-                  Open until {pharmacy.openUntil} · ★ {pharmacy.rating}
-                </Text>
-                {selected ? <Text style={styles.active}>Shopping here</Text> : null}
-              </View>
-              <Ionicons
-                name={selected ? 'checkmark-circle' : 'chevron-forward'}
-                size={20}
-                color={selected ? colors.accentDark : colors.textSecondary}
-              />
-            </Pressable>
+            <View key={pharmacy.id} style={[styles.card, shadows.soft, selected && styles.selected]}>
+              <Pressable
+                onPress={() => setSelectedStoreId(pharmacy.id)}
+                style={styles.cardMain}
+              >
+                <View style={styles.icon}>
+                  <Ionicons name="storefront" size={18} color={colors.accentDark} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name}>{pharmacy.name}</Text>
+                  <Text style={styles.meta}>{pharmacy.address}</Text>
+                  <Text style={styles.meta}>
+                    Open until {pharmacy.openUntil} · ★ {pharmacy.rating}
+                  </Text>
+                  {selected ? <Text style={styles.active}>Shopping here</Text> : null}
+                </View>
+                <Ionicons
+                  name={selected ? 'checkmark-circle' : 'chevron-forward'}
+                  size={20}
+                  color={selected ? colors.accentDark : colors.textSecondary}
+                />
+              </Pressable>
+              <Pressable
+                style={styles.messageBtn}
+                onPress={() => {
+                  setSelectedStoreId(pharmacy.id);
+                  router.push(
+                    `/pharmacist-chat?storeId=${encodeURIComponent(pharmacy.id)}&storeName=${encodeURIComponent(pharmacy.name)}`,
+                  );
+                }}
+              >
+                <Ionicons name="chatbubbles-outline" size={16} color={colors.accentDark} />
+                <Text style={styles.messageText}>Message Pharmacy</Text>
+              </Pressable>
+            </View>
           );
         })}
       </ScrollView>
@@ -94,14 +108,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   card: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: 'transparent',
+    gap: 12,
+  },
+  cardMain: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'center',
   },
   selected: {
     borderColor: colors.accent,
@@ -129,5 +146,19 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
     fontWeight: '700',
     fontSize: 12,
+  },
+  messageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radii.lg,
+    paddingVertical: 11,
+  },
+  messageText: {
+    color: colors.accentDark,
+    fontWeight: '700',
+    fontSize: 13,
   },
 });

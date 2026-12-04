@@ -1,313 +1,328 @@
-﻿import { useRoute, type RouteProp } from '@react-navigation/native';
-import React, { useCallback, useEffect, useState } from 'react';
+import { router } from '@/navigation/router';
+import type { RootStackParamList } from '@/navigation/types';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
+  Image,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import WebView from 'react-native-webview';
 
 import { OrderTimeline } from '@/components/OrderTimeline';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { TrackingMap } from '@/components/TrackingMap';
 import { useApp } from '@/context/AppContext';
-import {
-  loadOrderByNumber,
-  loadOrderTracking,
-  loadOrderMessages,
-  sendOrderMessage,
-  type OrderMessage,
-  type OrderTracking,
-} from '@/lib/api';
-import { formatMoney } from '@/lib/format';
-import type { RootStackParamList } from '@/navigation/types';
-import { colors, radii, shadows, spacing } from '@/theme';
-import type { Order, OrderStatusStep } from '@/types';
+import { API_BASE, loadOrderTracking, type OrderTrackingPayload } from '@/lib/api';
+import { formatLocationAge, hasPharmacyMapCoords } from '@/lib/customerCleanup';
+import { buildTrackingSteps } from '@/lib/trackSteps';
+import { colors, radii, shadows, spacing, typography } from '@/theme';
 
-function toOrder(detail: Awaited<ReturnType<typeof loadOrderByNumber>>): Order {
-  return {
-    id: detail.id,
-    total: detail.total,
-    itemCount: detail.itemCount,
-    deliveryType: detail.deliveryType,
-    paymentLabel: detail.paymentLabel,
-    paymentStatus: (detail.paymentStatus as 'paid' | 'unpaid') || 'paid',
-    createdAt: detail.createdAt,
-    status: detail.status,
-    storeName: detail.storeName,
-    storeAddress: detail.storeAddress,
-    openUntil: detail.openUntil,
-    addressLine: detail.addressLine,
-    riderName: detail.riderName ?? null,
-    riderPhone: detail.riderPhone ?? null,
-    waitingForRider: detail.waitingForRider ?? (!detail.riderName && detail.deliveryType !== 'pickup'),
-    etaMinutes: 0,
-    distanceKm: detail.deliveryDistanceKm ?? 0,
-    productSubtotal: detail.productSubtotal,
-    deliveryCharge: detail.deliveryCharge,
-    serviceCharge: detail.serviceCharge,
-    bfpCharge: detail.bfpCharge,
-    discount: detail.discount,
-    items: detail.items,
-    steps: detail.steps.map(
-      (step): OrderStatusStep => ({
-        id: step.id,
-        title: step.title,
-        completed: step.completed,
-        timeLabel: step.timeLabel || (step.completed ? 'Done' : '—'),
-      }),
-    ),
-  };
+const POLL_MS = 8000;
+
+function resolvePhotoUri(path: string | null | undefined) {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
+  const base = API_BASE.replace(/\/+$/, '');
+  if (!base) return null;
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function buildMapHtml(tracking: OrderTrackingPayload) {
+  const storeHasCoords = hasPharmacyMapCoords(tracking.store);
+  const storeLat = tracking.store.latitude;
+  const storeLng = tracking.store.longitude;
+  const freshness =
+    tracking.rider?.freshness ||
+    (tracking.rider?.stale
+      ? 'stale'
+      : tracking.rider?.latitude != null
+        ? 'fresh'
+        : 'unavailable');
+  // Fresh coords only — never plot stale points as a live rider marker.
+  const riderLat = freshness === 'fresh' ? tracking.rider?.latitude : null;
+  const riderLng = freshness === 'fresh' ? tracking.rider?.longitude : null;
+  const hasRider = riderLat != null && riderLng != null;
+  if (!storeHasCoords && !hasRider) {
+    return '';
+  }
+  const centerLat = hasRider ? riderLat : storeLat;
+  const centerLng = hasRider ? riderLng : storeLng;
+  const dest = tracking.addressLine?.trim();
+  return `<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EEEDE9}</style>
+</head><body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  var map=L.map('map',{zoomControl:true}).setView([${centerLat},${centerLng}],14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+  var bounds=[];
+  ${
+    storeHasCoords
+      ? `var store=[${storeLat},${storeLng}];
+  L.marker(store).addTo(map).bindPopup(${JSON.stringify(tracking.store.name || 'Pharmacy')});
+  bounds.push(store);`
+      : ''
+  }
+  ${
+    hasRider
+      ? `var rider=[${riderLat},${riderLng}];
+  L.circleMarker(rider,{radius:9,color:'#0F766E',fillColor:'#14B8A6',fillOpacity:1,weight:2}).addTo(map).bindPopup(${JSON.stringify(tracking.rider?.name || 'Rider')});
+  bounds.push(rider);`
+      : ''
+  }
+  ${
+    dest
+      ? `var destNote=${JSON.stringify(`Delivery: ${dest}`)};`
+      : 'var destNote="";'
+  }
+  if (destNote && bounds.length) {
+    L.popup().setLatLng(bounds[bounds.length-1]).setContent(destNote);
+  }
+  if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.35));
+  else if (bounds.length === 1) map.setView(bounds[0], 14);
+})();
+</script>
+</body></html>`;
 }
 
 export default function TrackOrderScreen() {
   const insets = useSafeAreaInsets();
-  const route = useRoute<RouteProp<RootStackParamList, 'TrackOrder'>>();
   const { lastOrder } = useApp();
-  const orderId = route.params?.orderId || lastOrder?.id || '';
+  const route = useRoute<RouteProp<RootStackParamList, 'TrackOrder'>>();
+  const orderNumber = route.params?.orderNumber || route.params?.orderId || lastOrder?.id || '';
 
-  const [order, setOrder] = useState<Order | null>(lastOrder?.id === orderId ? lastOrder : null);
-  const [tracking, setTracking] = useState<OrderTracking | null>(null);
-  const [messages, setMessages] = useState<OrderMessage[]>([]);
-  const [messageText, setMessageText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [loading, setLoading] = useState(Boolean(orderId));
+  const [tracking, setTracking] = useState<OrderTrackingPayload | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (!orderId) {
+    if (!orderNumber) {
+      setError('No order selected to track.');
       setLoading(false);
-      setError('No order selected.');
       return;
     }
-
     try {
-      const detail = await loadOrderByNumber(orderId);
-      setOrder(toOrder(detail));
+      const next = await loadOrderTracking(orderNumber);
+      setTracking(next);
       setError('');
-
-      const [trackingResult, messagesResult] = await Promise.allSettled([
-        loadOrderTracking(orderId),
-        loadOrderMessages(orderId),
-      ]);
-
-      if (trackingResult.status === 'fulfilled') {
-        setTracking(trackingResult.value);
-      }
-      if (messagesResult.status === 'fulfilled') {
-        setMessages(messagesResult.value.messages || []);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not load order');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load tracking');
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderNumber]);
 
   useEffect(() => {
     void refresh();
-    const id = setInterval(() => void refresh(), 12000);
+    const id = setInterval(() => {
+      void refresh();
+    }, POLL_MS);
     return () => clearInterval(id);
   }, [refresh]);
 
-  const isPickup = order?.deliveryType === 'pickup';
-  const rider = tracking?.rider ?? null;
-  const riderName = rider?.name || order?.riderName || 'Rider';
-  const riderPhone = rider?.phone?.trim() || order?.riderPhone?.trim() || '';
-  const waitingForRider = Boolean(
-    !isPickup && !rider && !order?.riderName,
+  const steps = useMemo(
+    () =>
+      buildTrackingSteps(
+        tracking?.status || 'placed',
+        tracking?.assignmentStatus,
+        tracking?.activities,
+        tracking?.createdAt,
+        tracking?.deliveredAt,
+      ),
+    [tracking],
   );
-  const hasFreshGps = Boolean(
-    rider &&
-    !rider.stale &&
-    typeof rider.latitude === 'number' &&
-    typeof rider.longitude === 'number',
-  );
+  const activeIndex = Math.max(0, steps.findIndex((step) => !step.completed));
+  const riderName = tracking?.rider?.name?.trim() || null;
+  const riderPhone = tracking?.rider?.phone?.trim() || null;
+  const riderVehicle = tracking?.rider?.vehicle?.trim() || null;
+  const riderPhoto = resolvePhotoUri(tracking?.rider?.profilePhoto);
+  const freshness =
+    tracking?.rider?.freshness ||
+    (tracking?.rider
+      ? tracking.rider.stale
+        ? tracking.rider.latitude != null
+          ? 'stale'
+          : 'unavailable'
+        : tracking.rider.latitude != null
+          ? 'fresh'
+          : 'unavailable'
+      : 'unavailable');
+  const ageLabel = formatLocationAge(tracking?.rider?.ageMs);
+  const etaLabel =
+    tracking?.status === 'delivered'
+      ? 'Delivered'
+      : tracking?.status === 'cancelled'
+        ? 'Order cancelled'
+        : !tracking?.rider
+          ? 'Waiting for Admin to assign a rider'
+          : freshness === 'fresh'
+            ? 'Live rider location'
+            : freshness === 'stale'
+              ? 'Rider location is stale'
+              : 'Rider GPS unavailable';
 
-  const callRider = () => {
-    if (!riderPhone) {
-      Alert.alert('Rider phone unavailable', 'The rider phone number is not available yet.');
+  const storeHasCoords = tracking ? hasPharmacyMapCoords(tracking.store) : false;
+  const hasLiveRiderCoords =
+    freshness === 'fresh' &&
+    tracking?.rider?.latitude != null &&
+    tracking?.rider?.longitude != null;
+  const mapHtml = tracking ? buildMapHtml(tracking) : '';
+  const canShowMap = Boolean(mapHtml);
+  const riderAssigned = Boolean(tracking?.rider);
+
+  const onCall = () => {
+    if (!riderAssigned) {
+      Alert.alert('No rider yet', 'A rider has not been assigned to this order.');
       return;
     }
-    void Linking.openURL(`tel:${riderPhone}`).catch(() => {
-      Alert.alert('Unable to call', 'This device could not open the phone app.');
-    });
+    if (!riderPhone) {
+      Alert.alert('No phone', 'Rider phone number is not available yet.');
+      return;
+    }
+    void Linking.openURL(`tel:${riderPhone}`);
   };
 
-  const submitMessage = async () => {
-    const body = messageText.trim();
-    if (!body || sending) return;
-
-    if (!rider) {
-      Alert.alert('Rider not assigned', 'Chat will be available after a rider is assigned.');
+  const onChat = () => {
+    if (!orderNumber) return;
+    if (!riderAssigned) {
+      Alert.alert('No rider yet', 'Chat opens after a rider is assigned to this order.');
       return;
     }
-
-    try {
-      setSending(true);
-      const result = await sendOrderMessage(orderId, body);
-      setMessages((current) => [...current, result.message]);
-      setMessageText('');
-    } catch (err: unknown) {
-      Alert.alert('Message not sent', err instanceof Error ? err.message : 'Please try again.');
-    } finally {
-      setSending(false);
-    }
+    router.push(`/order-chat?orderNumber=${encodeURIComponent(orderNumber)}`);
   };
 
   return (
-    <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-      <ScreenHeader title="Track order" />
+    <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <ScreenHeader title="Track Order" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {loading && !order ? (
-          <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
-        ) : null}
-
-        {error ? <Text style={styles.warn}>{error}</Text> : null}
-
-        {order ? (
-          <>
-            <View style={[styles.card, shadows.soft]}>
-              <Text style={styles.title}>Order #{order.id}</Text>
-              <Text style={styles.meta}>
-                {order.storeName || 'Pharmacy'} · {formatMoney(order.total)} · {order.paymentLabel} (
-                {order.paymentStatus ?? 'paid'})
-              </Text>
-              <Text style={styles.meta}>
-                {isPickup ? 'Pickup' : 'Deliver to'}: {order.addressLine || order.storeAddress || '—'}
-              </Text>
-              <Text style={styles.meta}>Status: {tracking?.status || order.status || 'placed'}</Text>
-            </View>
-
-            {!isPickup ? (
-              waitingForRider ? (
-                <View style={[styles.card, shadows.soft]}>
-                  <Text style={styles.title}>Waiting for rider assignment</Text>
-                  <Text style={styles.meta}>
-                    Your pharmacy will assign a rider soon. Rider GPS and chat will appear after assignment.
-                  </Text>
-                </View>
-              ) : (
-                <>
-                  <View style={[styles.card, shadows.soft]}>
-                    <Text style={styles.title}>{riderName}</Text>
-                    <Text style={styles.meta}>Phone: {riderPhone || 'Not available'}</Text>
-                    <Text style={styles.meta}>Vehicle: {rider?.vehicle || 'Not provided'}</Text>
-                    <Text style={styles.meta}>
-                      GPS: {hasFreshGps ? 'Live location received' : rider?.stale ? 'Location is stale' : 'Waiting for GPS update'}
-                    </Text>
-                    {rider?.recordedAt ? (
-                      <Text style={styles.meta}>
-                        Last GPS update: {new Date(rider.recordedAt).toLocaleString()}
-                      </Text>
-                    ) : null}
-                  </View>
-
-                  <TrackingMap
-                    riderLatitude={hasFreshGps ? rider?.latitude : null}
-                    riderLongitude={hasFreshGps ? rider?.longitude : null}
-                    storeLatitude={tracking?.store.latitude ?? null}
-                    storeLongitude={tracking?.store.longitude ?? null}
-                    riderName={riderName}
-                    gpsFresh={hasFreshGps}
-                  />
-
-                  <View style={[styles.card, shadows.soft]}>
-                    <Text style={styles.title}>Chat with rider</Text>
-                    {messages.length === 0 ? (
-                      <Text style={styles.meta}>No messages yet. Send a message to your rider.</Text>
-                    ) : (
-                      messages.map((message) => (
-                        <View
-                          key={message.id}
-                          style={[
-                            styles.messageBubble,
-                            message.senderRole === 'customer' ? styles.customerBubble : styles.riderBubble,
-                          ]}
-                        >
-                          <Text style={styles.messageSender}>{message.senderName}</Text>
-                          <Text style={styles.messageBody}>{message.body}</Text>
-                          <Text style={styles.messageTime}>
-                            {new Date(message.createdAt).toLocaleTimeString()}
-                          </Text>
-                        </View>
-                      ))
-                    )}
-
-                    <View style={styles.chatComposer}>
-                      <TextInput
-                        value={messageText}
-                        onChangeText={setMessageText}
-                        placeholder="Type a message..."
-                        placeholderTextColor={colors.textSecondary}
-                        maxLength={500}
-                        multiline
-                        style={styles.chatInput}
-                      />
-                      <Pressable
-                        onPress={() => void submitMessage()}
-                        disabled={!messageText.trim() || sending}
-                        style={[styles.sendButton, (!messageText.trim() || sending) && styles.sendDisabled]}
-                      >
-                        <Text style={styles.sendText}>{sending ? '...' : 'Send'}</Text>
-                      </Pressable>
-                    </View>
-                    <Text style={styles.meta}>{messageText.length}/500 characters</Text>
-                  </View>
-                </>
-              )
-            ) : (
-              <View style={[styles.card, shadows.soft]}>
-                <Text style={styles.title}>Store pickup</Text>
-                <Text style={styles.meta}>{order.storeAddress || order.addressLine}</Text>
-                {order.openUntil ? <Text style={styles.meta}>Open until {order.openUntil}</Text> : null}
-              </View>
-            )}
-
-            <OrderTimeline
-              steps={order.steps}
-              activeIndex={Math.max(0, order.steps.findIndex((step) => !step.completed))}
+        <Animated.View entering={FadeInDown.duration(320)} style={[styles.mapCard, shadows.soft]}>
+          {tracking && canShowMap ? (
+            <WebView
+              key={`map-${tracking.rider?.latitude ?? 'x'}-${tracking.rider?.longitude ?? 'y'}-${tracking.rider?.recordedAt ?? '0'}-${storeHasCoords}`}
+              originWhitelist={['*']}
+              source={{ html: mapHtml }}
+              style={styles.map}
+              javaScriptEnabled
+              domStorageEnabled
             />
-
-            <View style={[styles.card, shadows.soft, { flexDirection: 'column', gap: 6 }]}>
-              <Text style={styles.title}>Breakdown</Text>
-              <Text style={styles.meta}>Products {formatMoney(order.productSubtotal ?? 0)}</Text>
-              <Text style={styles.meta}>Delivery {formatMoney(order.deliveryCharge ?? 0)}</Text>
-              <Text style={styles.meta}>Service {formatMoney(order.serviceCharge ?? 0)}</Text>
-              {(order.bfpCharge ?? 0) > 0 ? (
-                <Text style={styles.meta}>BFP {formatMoney(order.bfpCharge ?? 0)}</Text>
+          ) : (
+            <View style={[styles.map, styles.mapPlaceholder]}>
+              <Text style={styles.placeholderText}>
+                {loading
+                  ? 'Loading map…'
+                  : error ||
+                    (!storeHasCoords && !hasLiveRiderCoords
+                      ? freshness === 'stale'
+                        ? 'Rider location is stale, so it is not shown as live on the map.'
+                        : 'Pharmacy map location unavailable. Rider GPS will appear here when fresh.'
+                      : 'No tracking data')}
+              </Text>
+              {error && !tracking ? (
+                <PrimaryButton
+                  label="Try again"
+                  onPress={() => {
+                    setLoading(true);
+                    void refresh();
+                  }}
+                  style={{ marginTop: 16, alignSelf: 'stretch' }}
+                />
               ) : null}
-              <Text style={styles.title}>Total {formatMoney(order.total)}</Text>
             </View>
-          </>
-        ) : null}
+          )}
+          {!storeHasCoords && tracking ? (
+            <Text style={styles.unavailable}>Pharmacy coordinates are not set for this store.</Text>
+          ) : null}
+
+          {tracking?.addressLine ? (
+            <View style={styles.addressBlock}>
+              <Text style={styles.addressLabel}>Deliver to</Text>
+              <Text style={styles.addressLine}>{tracking.addressLine}</Text>
+              {tracking.recipientName ? (
+                <Text style={styles.addressMeta}>{tracking.recipientName}</Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          <View style={styles.riderBar}>
+            <View style={styles.avatar}>
+              {riderPhoto ? (
+                <Image source={{ uri: riderPhoto }} style={styles.avatarImage} />
+              ) : (
+                <Text style={styles.avatarText}>
+                  {(riderName?.[0] || '?').toUpperCase()}
+                </Text>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.riderName}>
+                {riderName ? `${riderName} · Hera Rider` : 'Rider not assigned yet'}
+              </Text>
+              {riderVehicle && riderAssigned ? (
+                <Text style={styles.riderMeta}>Vehicle · {riderVehicle}</Text>
+              ) : null}
+              {riderPhone && riderAssigned ? (
+                <Text style={styles.riderMeta}>{riderPhone}</Text>
+              ) : null}
+              <Text style={styles.riderEta}>{etaLabel}</Text>
+              {riderAssigned ? (
+                <Text style={styles.stale}>
+                  GPS status: {freshness}
+                  {ageLabel ? ` · updated ${ageLabel}` : ''}
+                </Text>
+              ) : (
+                <Text style={styles.waiting}>
+                  You will see rider details here after Admin assigns a delivery rider.
+                </Text>
+              )}
+              {freshness === 'stale' ? (
+                <Text style={styles.stale}>Stale coordinates are not treated as live tracking.</Text>
+              ) : null}
+              {freshness === 'unavailable' && tracking?.rider ? (
+                <Text style={styles.stale}>No usable rider location yet.</Text>
+              ) : null}
+            </View>
+          </View>
+          <View style={styles.actionRow}>
+            <PrimaryButton
+              label="Call rider"
+              variant="outline"
+              onPress={onCall}
+              disabled={!riderAssigned || !riderPhone}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label="Message rider"
+              variant="outline"
+              onPress={onChat}
+              disabled={!riderAssigned || !orderNumber}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Animated.View>
+
+        {error && tracking ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Text style={styles.sectionTitle}>Delivery status</Text>
+        <Animated.View entering={FadeInDown.delay(80).duration(320)}>
+          <OrderTimeline steps={steps} activeIndex={Math.min(activeIndex, steps.length - 1)} />
+        </Animated.View>
       </ScrollView>
 
       <View style={styles.footer}>
-        {!isPickup ? (
-          <PrimaryButton
-            label="Call Rider"
-            onPress={callRider}
-            disabled={waitingForRider || !riderPhone}
-            style={{ flex: 1 }}
-          />
-        ) : null}
-        <PrimaryButton
-          label="Refresh"
-          variant="outline"
-          onPress={() => {
-            setLoading(true);
-            void refresh();
-          }}
-          style={{ flex: 1 }}
-        />
+        <PrimaryButton label="Back to Home" variant="outline" onPress={() => router.replace('/')} />
       </View>
     </View>
   );
@@ -315,52 +330,54 @@ export default function TrackOrderScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.xl, paddingBottom: 24, gap: 12 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
+  content: { paddingHorizontal: spacing.xl, gap: spacing.lg, paddingBottom: 16 },
+  mapCard: { borderRadius: radii.xl, overflow: 'hidden', backgroundColor: colors.surface },
+  map: { height: 280, backgroundColor: '#E8E2D6' },
+  mapPlaceholder: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  placeholderText: { ...typography.body, color: colors.textMuted, textAlign: 'center' },
+  unavailable: {
+    ...typography.caption,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 8,
+  },
+  addressBlock: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    gap: 2,
+  },
+  addressLabel: { ...typography.caption, color: colors.textMuted, fontWeight: '700' },
+  addressLine: { ...typography.body, color: colors.text, fontWeight: '600' },
+  addressMeta: { ...typography.caption, color: colors.textSecondary },
+  riderBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
     padding: spacing.lg,
   },
-  title: { fontWeight: '700', color: colors.text, fontSize: 16 },
-  meta: { marginTop: 4, color: colors.textSecondary, fontSize: 13 },
-  warn: { color: colors.danger, fontWeight: '600', marginTop: 12 },
-  footer: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-  },
-  messageBubble: {
-    maxWidth: '88%',
-    borderRadius: radii.lg,
-    padding: 10,
-    marginTop: 10,
-  },
-  customerBubble: { alignSelf: 'flex-end', backgroundColor: colors.accentSoft },
-  riderBubble: { alignSelf: 'flex-start', backgroundColor: colors.background },
-  messageSender: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
-  messageBody: { marginTop: 3, color: colors.text, fontSize: 14 },
-  messageTime: { marginTop: 4, color: colors.textSecondary, fontSize: 10, textAlign: 'right' },
-  chatComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 14 },
-  chatInput: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 100,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: colors.text,
-  },
-  sendButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: radii.lg,
-    backgroundColor: colors.primary,
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  sendDisabled: { opacity: 0.45 },
-  sendText: { color: '#FFFFFF', fontWeight: '700' },
+  avatarImage: { width: 48, height: 48 },
+  avatarText: { fontWeight: '800', color: colors.accentDark, fontSize: 18 },
+  riderName: { ...typography.subtitle, fontWeight: '700' },
+  riderMeta: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
+  riderEta: { ...typography.caption, color: colors.textMuted, marginTop: 4 },
+  waiting: { ...typography.caption, color: colors.textSecondary, marginTop: 4, lineHeight: 18 },
+  stale: { ...typography.caption, color: colors.danger, marginTop: 4 },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  sectionTitle: { ...typography.subtitle, fontWeight: '700' },
+  error: { ...typography.caption, color: colors.danger },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
 });

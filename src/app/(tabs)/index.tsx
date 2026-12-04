@@ -10,10 +10,7 @@ import {
   View,
 } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
-
-const enter = (delay = 0) =>
-  FadeInDown.delay(delay).duration(450).reduceMotion(ReduceMotion.Never);
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CircleButton } from '@/components/CircleButton';
@@ -27,23 +24,39 @@ const PRODUCT_CARD_GAP = 16;
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { products, catalogStatus, catalogError, user, refreshCatalog, mobileConfig, selectedStore, isAuthenticated } =
-    useApp();
+  const {
+    products,
+    catalogStatus,
+    catalogError,
+    user,
+    refreshCatalog,
+    mobileConfig,
+    selectedStore,
+    unreadNotificationCount,
+    refreshUnreadNotifications,
+    authStatus,
+  } = useApp();
   const quickActions = mobileConfig.quickActions;
 
   useFocusEffect(
     useCallback(() => {
       void refreshCatalog();
-    }, [refreshCatalog]),
+      if (authStatus === 'signedIn') {
+        void refreshUnreadNotifications();
+      }
+    }, [refreshCatalog, refreshUnreadNotifications, authStatus]),
   );
-  const displayName = isAuthenticated ? user?.name ?? 'Hera' : 'Guest';
+  const displayName = user?.name ?? 'Hera';
   const initials = displayName
     .split(' ')
     .map((part) => part[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const location = user?.city || selectedStore?.address || 'Browse nearby stores';
+  const locationLabel =
+    selectedStore?.name?.trim() ||
+    user?.city?.trim() ||
+    'Your location';
 
   return (
     <View style={styles.screen}>
@@ -54,7 +67,7 @@ export default function HomeScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={enter()} style={styles.header}>
+        <Animated.View entering={FadeInDown.duration(450)} style={styles.header}>
           <View style={styles.userRow}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initials}</Text>
@@ -63,10 +76,14 @@ export default function HomeScreen() {
               <Text style={styles.userName}>{displayName}</Text>
               <Pressable style={styles.locationRow} onPress={() => router.push('/pharmacies')}>
                 <Ionicons name="storefront" size={13} color={colors.text} />
-                <Text style={styles.location}>{selectedStore?.name ?? location}</Text>
+                <Text style={styles.location}>{locationLabel}</Text>
               </Pressable>
             </View>
-            <CircleButton icon="notifications-outline" showDot onPress={() => router.push('/notifications')} />
+            <CircleButton
+              icon="notifications-outline"
+              showDot={authStatus === 'signedIn' && unreadNotificationCount > 0}
+              onPress={() => router.push('/notifications')}
+            />
           </View>
 
           <View style={styles.heroRow}>
@@ -85,7 +102,7 @@ export default function HomeScreen() {
           </Pressable>
         </Animated.View>
 
-        <Animated.View entering={enter(80)} style={styles.actions}>
+        <Animated.View entering={FadeInDown.delay(80).duration(450)} style={styles.actions}>
           {quickActions.map((action) => (
             <Pressable
               key={action.id}
@@ -102,7 +119,7 @@ export default function HomeScreen() {
           ))}
         </Animated.View>
 
-        <Animated.View entering={enter(140)} style={styles.productsWrap}>
+        <Animated.View entering={FadeInDown.delay(140).duration(450)} style={styles.productsWrap}>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>Featured medicines</Text>
             <Pressable onPress={() => router.push('/search')}>

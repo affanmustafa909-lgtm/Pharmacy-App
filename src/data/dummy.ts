@@ -45,7 +45,6 @@ export const DEFAULT_MOBILE_CONFIG: MobileConfig = {
     },
   ],
   tracking: {
-    riderName: 'Alex',
     expressEtaMinutes: 25,
     standardEtaMinutes: 45,
     pickupEtaMinutes: 40,
@@ -58,27 +57,5 @@ export const DELIVERY_OPTIONS: DeliveryOption[] = DEFAULT_MOBILE_CONFIG.delivery
 export const PAYMENT_METHODS: PaymentMethod[] = DEFAULT_MOBILE_CONFIG.paymentMethods;
 export const AI_STARTER_MESSAGES: ChatMessage[] = DEFAULT_MOBILE_CONFIG.aiMessages;
 
-export const ADDRESSES: Address[] = [
-  {
-    id: 'a1',
-    label: 'Home',
-    recipientName: 'Guest',
-    phone: '+12125550100',
-    houseNo: '245',
-    street: 'Park Ave',
-    area: 'Midtown',
-    city: 'New York',
-    line: '245 Park Ave, New York, NY',
-  },
-  {
-    id: 'a2',
-    label: 'Work',
-    recipientName: 'Guest',
-    phone: '+12125550100',
-    houseNo: '350',
-    street: '5th Ave',
-    area: 'Midtown',
-    city: 'New York',
-    line: '350 5th Ave, New York, NY',
-  },
-];
+/** No seeded demo addresses — signed-in users load from `/addresses/mine` only. */
+export const ADDRESSES: Address[] = [];

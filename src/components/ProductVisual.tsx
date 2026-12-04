@@ -25,6 +25,20 @@ type Props = {
 };
 
 export function ProductVisual({ product, style, compact }: Props) {
+  const [useFallback, setUseFallback] = React.useState(false);
+  const [imageFailed, setImageFailed] = React.useState(false);
+  React.useEffect(() => {
+    setUseFallback(false);
+    setImageFailed(false);
+  }, [product.id, product.image, product.imageFallback]);
+
+  const source =
+    useFallback && product.imageFallback
+      ? product.imageFallback
+      : !imageFailed
+        ? product.image
+        : undefined;
+
   return (
     <View
       style={[
@@ -34,11 +48,18 @@ export function ProductVisual({ product, style, compact }: Props) {
         style,
       ]}
     >
-      {product.image ? (
+      {source ? (
         <Image
-          source={product.image}
+          source={source}
           style={styles.image}
           resizeMode="cover"
+          onError={() => {
+            if (!useFallback && product.imageFallback) {
+              setUseFallback(true);
+              return;
+            }
+            setImageFailed(true);
+          }}
         />
       ) : null}
       {!compact ? (

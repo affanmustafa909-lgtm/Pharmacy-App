@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { API_BASE } from './api';
+
 export type AuthProviders = {
   password: boolean;
   google: boolean;
@@ -12,13 +14,9 @@ const DEFAULT_PROVIDERS: AuthProviders = {
   apple: false,
 };
 
-function apiBase() {
-  return Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
-}
-
 export async function loadAuthProviders(): Promise<AuthProviders> {
   try {
-    const response = await fetch(`${apiBase()}/auth/providers`, { method: 'GET' });
+    const response = await fetch(`${API_BASE}/auth/providers`, { method: 'GET' });
     if (!response.ok) return DEFAULT_PROVIDERS;
     const payload = (await response.json()) as { providers?: Partial<AuthProviders> };
     const providers = payload.providers ?? {};

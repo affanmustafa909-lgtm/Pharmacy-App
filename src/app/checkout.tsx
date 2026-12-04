@@ -1,18 +1,29 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
-import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CardPaymentModal } from '@/components/CardPaymentModal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
+import {
+  isPlaceholderAddressId,
+  isSimulatedCardPayment,
+  paymentMethodCaption,
+} from '@/lib/customerCleanup';
 import { isAddressComplete, missingAddressFields } from '@/lib/addressComplete';
-import type { SimulatedPayment } from '@/lib/api';
+import { loadPublishedTestCards } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
+
+function paymentBadgeLabel(type: string) {
+  if (type === 'cod') return 'COD';
+  if (type === 'debit_card') return 'DEBIT';
+  if (type === 'credit_card') return 'CREDIT';
+  if (type === 'apple_pay') return 'Pay';
+  return 'CARD';
+}
 
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
@@ -27,7 +38,8 @@ export default function CheckoutScreen() {
     selectedPaymentId,
     setSelectedDeliveryId,
     setSelectedPaymentId,
-    setSelectedStoreId,
+    selectStoreForCheckout,
+    preferCheckoutStoreId,
     placeOrder,
     quote,
     quoteError,
@@ -35,221 +47,134 @@ export default function CheckoutScreen() {
     selectedStore,
     prescriptionNumber,
     isAuthenticated,
-    authReady,
     beginCheckout,
-    clearPendingCheckout,
-    pickupName,
-    pickupPhone,
-    setPickupName,
-    setPickupPhone,
-    user,
     nearbyStores,
     nearbyMessage,
-    nearbyLoading,
     nearbyStatus,
     refreshNearbyStores,
     checkoutPlan,
     confirmSplit,
     setConfirmSplit,
-    refreshAddresses,
+    pickupName,
+    pickupPhone,
+    setPickupName,
+    setPickupPhone,
+    user,
   } = useApp();
   const [processing, setProcessing] = useState(false);
   const [orderError, setOrderError] = useState('');
-  const [cardPayOpen, setCardPayOpen] = useState(false);
-  const [paidTransactionId, setPaidTransactionId] = useState<string | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!authReady) return;
-      if (!isAuthenticated) {
-        beginCheckout();
-        router.replace('/auth?returnTo=Checkout');
-        return;
-      }
-      clearPendingCheckout();
-      if (!pickupName && user?.name) setPickupName(user.name);
-      if (!pickupPhone && user?.phone) setPickupPhone(user.phone);
-      void refreshAddresses()
-        .then((list) => {
-          if (list.some((row) => row.id === selectedAddressId) || list.length > 0) {
-            setOrderError((prev) =>
-              /address/i.test(prev) ? '' : prev,
-            );
-          }
-        })
-        .catch(() => undefined);
-    }, [
-      authReady,
-      isAuthenticated,
-      beginCheckout,
-      clearPendingCheckout,
-      pickupName,
-      pickupPhone,
-      setPickupName,
-      setPickupPhone,
-      user?.name,
-      user?.phone,
-      refreshAddresses,
-      selectedAddressId,
-    ]),
+  const [cardholderName, setCardholderName] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [testCardHint, setTestCardHint] = useState(
+    'Success: 4111111111111111 · Decline: 4000000000000002 · Expiry 12/30 · CVV 123',
   );
+  const [successTestCard, setSuccessTestCard] = useState<{
+    number: string;
+    expiryHint: string;
+    cvvHint: string;
+  } | null>(null);
 
-  const address = addresses.find((a) => a.id === selectedAddressId);
-  const addressReady = isAddressComplete(address);
+  const address = addresses.find((a) => a.id === selectedAddressId) ?? addresses[0] ?? {
+    id: '',
+    label: 'Address',
+    line: 'No saved address',
+  };
   const delivery =
-    deliveryOptions.find((option) => option.id === selectedDeliveryId) ?? deliveryOptions[0];
+    deliveryOptions.find((option) => option.id === selectedDeliveryId) ??
+    deliveryOptions[0] ?? {
+      id: 'express' as const,
+      title: 'Express',
+      eta: '20-30 min',
+      priceLabel: 'From charges',
+    };
   const isPickup = selectedDeliveryId === 'pickup';
+  const canDeliver = Boolean(address?.id) && !isPlaceholderAddressId(address.id);
+  const addressReady = !canDeliver || isAddressComplete(address);
   const selectedPayment = paymentMethods.find((method) => method.id === selectedPaymentId);
-  const isCod = selectedPayment?.type === 'cod' || selectedPayment?.id === 'cod';
-  const isCardPayment =
-    selectedPayment?.type === 'card' ||
-    selectedPayment?.type === 'debit_card' ||
-    selectedPayment?.type === 'credit_card';
-  const cardMethod: 'debit_card' | 'credit_card' =
-    selectedPayment?.type === 'credit_card' ? 'credit_card' : 'debit_card';
+  const needsCardForm = selectedPayment ? isSimulatedCardPayment(selectedPayment) : false;
+  const coverageBlocksCheckout =
+    nearbyStatus === 'loading' ||
+    ((nearbyStatus === 'unavailable' || nearbyStatus === 'error') && !quote);
+  const quoteBlocking =
+    Boolean(quoteError && !checkoutPlan?.split) ||
+    !quote ||
+    coverageBlocksCheckout ||
+    Boolean(checkoutPlan?.split && !confirmSplit);
 
   useEffect(() => {
-    if (!isAuthenticated || isPickup) return;
-    if (address && !isAddressComplete(address)) {
-      router.push(
-        `/addresses?completeId=${encodeURIComponent(address.id)}&returnTo=Checkout`,
-      );
+    if (!isAuthenticated) {
+      beginCheckout();
+      // RootNavigation switches to AuthNavigator; CheckoutResume reopens after re-auth.
     }
-  }, [isAuthenticated, isPickup, address?.id, address?.recipientName, address?.houseNo, address?.area, address?.lat]);
+    // Do not clear pendingCheckout here — resume after sign-in depends on it.
+    // placeOrder / CheckoutResume clear it after a successful handoff.
+  }, [isAuthenticated, beginCheckout]);
 
   useEffect(() => {
-    if (!isAuthenticated || isPickup || !addressReady) {
-      return;
-    }
+    if (!isAuthenticated || isPickup || !addressReady) return;
     void refreshNearbyStores().catch(() => undefined);
   }, [isAuthenticated, isPickup, addressReady, address?.id, address?.line, cartCount, refreshNearbyStores]);
-
-  useEffect(() => {
-    if (addressReady) {
-      setOrderError((prev) => (/address|deliver|missing/i.test(prev) ? '' : prev));
-    }
-  }, [addressReady, address?.id]);
 
   useEffect(() => {
     if (isPickup || nearbyStores.length === 0) return;
     const stillValid = nearbyStores.some((store) => store.id === selectedStoreId);
     if (stillValid) return;
-    const preferred =
-      nearbyStores.find((store) => store.canFulfillAll) ?? nearbyStores[0];
-    if (preferred) setSelectedStoreId(preferred.id);
-  }, [isPickup, nearbyStores, selectedStoreId, setSelectedStoreId]);
+    const preferred = nearbyStores.find((store) => store.canFulfillAll) ?? nearbyStores[0];
+    if (!preferred) return;
+    if (preferred.canFulfillAll) {
+      void selectStoreForCheckout(preferred.id).catch(() => undefined);
+    } else {
+      // Keep multi-store cart lines; only mark preferred pharmacy for distance/ETA messaging.
+      preferCheckoutStoreId(preferred.id);
+    }
+  }, [isPickup, nearbyStores, selectedStoreId, selectStoreForCheckout, preferCheckoutStoreId]);
 
   useEffect(() => {
-    if (paymentMethods.some((method) => method.id === selectedPaymentId)) return;
-    const cod = paymentMethods.find((method) => method.type === 'cod' || method.id === 'cod');
-    setSelectedPaymentId(cod?.id ?? paymentMethods[0]?.id ?? 'cod');
-  }, [paymentMethods, selectedPaymentId, setSelectedPaymentId]);
-
-  // Don't block pay when charges already calculated — coverage API/geocoder can flake.
-  const coverageBlocksCheckout =
-    nearbyStatus === 'loading' ||
-    ((nearbyStatus === 'unavailable' || nearbyStatus === 'error') && !quote);
-  const deliveryBlocked =
-    !isPickup &&
-    (!address ||
-      !addressReady ||
-      !quote ||
-      Boolean(quoteError) ||
-      coverageBlocksCheckout ||
-      (checkoutPlan?.split && !confirmSplit));
-  const pickupBlocked = isPickup && (!pickupName.trim() || !pickupPhone.trim() || !selectedStore);
-
-  const submitOrder = (opts?: {
-    paymentConfirmed?: boolean;
-    expectedTotal?: number;
-    paymentTransactionId?: string;
-  }) => {
-    if (processing) return;
-    setProcessing(true);
-    setOrderError('');
-    void placeOrder({
-      paymentConfirmed: opts?.paymentConfirmed ?? isCod,
-      expectedTotal: opts?.expectedTotal ?? quote?.total,
-      paymentTransactionId: opts?.paymentTransactionId,
-    })
-      .then(() => {
-        setCardPayOpen(false);
-        setPaidTransactionId(null);
-        router.replace('/order-success');
+    if (!needsCardForm) return;
+    let cancelled = false;
+    void loadPublishedTestCards()
+      .then((payload) => {
+        if (cancelled) return;
+        const success = payload.cards.find((card) => card.outcome === 'succeeded');
+        const decline = payload.cards.find((card) => card.outcome === 'failed');
+        if (success) {
+          setSuccessTestCard({
+            number: success.number,
+            expiryHint: success.expiryHint || '12/30',
+            cvvHint: success.cvvHint || '123',
+          });
+        }
+        if (!success && !decline) return;
+        setTestCardHint(
+          [
+            success ? `Success: ${success.number}` : null,
+            decline ? `Decline: ${decline.number}` : null,
+            `Expiry ${success?.expiryHint || decline?.expiryHint || '12/30'}`,
+            `CVV ${success?.cvvHint || decline?.cvvHint || '123'}`,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        );
       })
-      .catch((error: unknown) => {
-        const err = error as Error & { code?: string; revisedTotal?: number };
-        if (err.code === 'CARD_PAYMENT_REQUIRED' || (err.code === 'PAYMENT_CONFIRM_REQUIRED' && isCardPayment)) {
-          setCardPayOpen(true);
-          return;
-        }
-        if (err.code === 'PAYMENT_CONFIRM_REQUIRED') {
-          Alert.alert(
-            'Confirm payment',
-            `Confirm ${selectedPayment?.label ?? 'payment'} of ${formatMoney(quote?.total ?? total)} to place this order.`,
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Confirm paid',
-                onPress: () => submitOrder({ paymentConfirmed: true, expectedTotal: quote?.total }),
-              },
-            ],
-          );
-          return;
-        }
-        if (err.code === 'TOTAL_CHANGED' && err.revisedTotal != null) {
-          Alert.alert(
-            'Total updated',
-            err.message,
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Confirm new total',
-                onPress: () =>
-                  submitOrder({
-                    paymentConfirmed: Boolean(opts?.paymentTransactionId) || !isCardPayment,
-                    expectedTotal: err.revisedTotal,
-                    paymentTransactionId: opts?.paymentTransactionId ?? paidTransactionId ?? undefined,
-                  }),
-              },
-            ],
-          );
-          return;
-        }
-        const message = err instanceof Error ? err.message : 'Could not place the order';
-        setOrderError(message);
-        if (opts?.paymentTransactionId || paidTransactionId) {
-          Alert.alert(
-            'Payment captured, order not placed',
-            `${message}\n\nYour card payment is saved. Tap retry to confirm the order without paying again.`,
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Retry order',
-                onPress: () =>
-                  submitOrder({
-                    paymentConfirmed: true,
-                    expectedTotal: quote?.total,
-                    paymentTransactionId: opts?.paymentTransactionId ?? paidTransactionId ?? undefined,
-                  }),
-              },
-            ],
-          );
-          return;
-        }
-        Alert.alert('Could not place order', message);
-      })
-      .finally(() => setProcessing(false));
-  };
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [needsCardForm]);
 
-  const onCardPaid = (payment: SimulatedPayment) => {
-    setPaidTransactionId(payment.id);
-    submitOrder({
-      paymentConfirmed: true,
-      expectedTotal: quote?.total,
-      paymentTransactionId: payment.id,
-    });
-  };
+  const cardReady = useMemo(() => {
+    if (!needsCardForm) return true;
+    const pan = cardNumber.replace(/\D/g, '');
+    const cvv = cardCvv.replace(/\D/g, '');
+    return (
+      cardholderName.trim().length >= 2 &&
+      pan.length >= 13 &&
+      /^\d{2}\/\d{2}$/.test(cardExpiry.trim()) &&
+      cvv.length >= 3
+    );
+  }, [needsCardForm, cardholderName, cardNumber, cardExpiry, cardCvv]);
 
   const onPay = () => {
     if (processing) return;
@@ -257,86 +182,114 @@ export default function CheckoutScreen() {
       setOrderError('Cart is empty');
       return;
     }
-    if (isPickup) {
-      if (!pickupName.trim() || !pickupPhone.trim()) {
-        setOrderError('Enter your name and phone for pickup');
-        return;
-      }
-      if (!selectedStore) {
-        setOrderError('Select a pharmacy for pickup');
-        return;
-      }
-    } else if (!address) {
-      setOrderError('Add a delivery address to continue');
-      router.push('/addresses?returnTo=Checkout');
+    if (!isPickup && !canDeliver) {
+      setOrderError('Add a delivery address first. Pickup orders stay at the pharmacy and are not sent to riders.');
+      router.push('/addresses');
       return;
-    } else if (!addressReady) {
-      setOrderError(
-        `Complete address details: ${missingAddressFields(address).join(', ')}.`,
-      );
+    }
+    if (!isPickup && canDeliver && !addressReady) {
+      setOrderError(`Complete address details: ${missingAddressFields(address).join(', ')}.`);
       router.push(
         `/addresses?completeId=${encodeURIComponent(address.id)}&returnTo=Checkout`,
       );
-      return;
-    } else if (nearbyStatus === 'loading') {
-      setOrderError('Coverage check is still running.');
-      return;
-    } else if ((nearbyStatus === 'unavailable' || nearbyStatus === 'error') && !quote) {
-      setOrderError(nearbyMessage || 'Delivery is not available for this address.');
-      return;
-    } else if (!quote || quoteError) {
-      setOrderError(quoteError || 'Charges are still loading. Wait a moment and try again.');
       return;
     }
     if (checkoutPlan?.split && !confirmSplit) {
       setOrderError('Confirm the multi-store split before placing orders');
       return;
     }
-    if (isCardPayment) {
-      if (paidTransactionId) {
-        submitOrder({ paymentConfirmed: true, paymentTransactionId: paidTransactionId });
+    if (isPickup) {
+      const hasName = Boolean(pickupName.trim() || user?.name?.trim());
+      const hasPhone = Boolean(pickupPhone.trim() || user?.phone?.trim());
+      if (!hasName || !hasPhone) {
+        setOrderError('Enter your name and phone for pickup');
         return;
       }
-      setCardPayOpen(true);
+    }
+    if (quoteBlocking) {
+      setOrderError(
+        nearbyMessage ||
+          quoteError ||
+          'Wait for delivery charges to finish calculating',
+      );
       return;
     }
-    submitOrder();
+    if (needsCardForm && !cardReady) {
+      setOrderError('Enter TEST MODE cardholder name, number, expiry (MM/YY), and CVV');
+      return;
+    }
+    setProcessing(true);
+    setOrderError('');
+    void placeOrder(
+      needsCardForm
+        ? {
+            cardholderName,
+            cardNumber,
+            expiry: cardExpiry,
+            cvv: cardCvv,
+          }
+        : undefined,
+    )
+      .then(() => {
+        router.replace('/order-success');
+      })
+      .catch((error: unknown) => {
+        setOrderError(error instanceof Error ? error.message : 'Could not place the order');
+      })
+      .finally(() => setProcessing(false));
   };
 
   return (
     <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}>
       <ScreenHeader title="Checkout" />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.section}>{isPickup ? 'Pickup contact' : 'Deliver to'}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.section}>{isPickup ? 'Pickup store' : 'Deliver to'}</Text>
         {isPickup ? (
-          <View style={[styles.card, shadows.soft, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
-            <Text style={styles.cardTitle}>{selectedStore?.name ?? 'Selected pharmacy'}</Text>
-            <Text style={styles.cardMeta}>{selectedStore?.address ?? 'Store address'}</Text>
-            <Text style={styles.label}>Your name</Text>
-            <TextInput
-              style={styles.input}
-              value={pickupName}
-              onChangeText={setPickupName}
-              placeholder="Full name"
-              placeholderTextColor={colors.textMuted}
-            />
-            <Text style={styles.label}>Phone</Text>
-            <TextInput
-              style={styles.input}
-              value={pickupPhone}
-              onChangeText={setPickupPhone}
-              placeholder="Phone number"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="phone-pad"
-            />
-          </View>
+          <>
+            <View style={[styles.card, shadows.soft]}>
+              <View style={styles.homeIcon}>
+                <Ionicons name="storefront" size={16} color={colors.accentDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>{selectedStore?.name ?? 'Selected pharmacy'}</Text>
+                <Text style={styles.cardMeta}>
+                  {selectedStore?.address ?? 'Store address'}
+                  {selectedStore?.openUntil ? ` · Open until ${selectedStore.openUntil}` : ''}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.section}>Pickup contact</Text>
+            <View style={[styles.card, shadows.soft, { flexDirection: 'column', alignItems: 'stretch' }]}>
+              <Text style={styles.cardMeta}>Name and phone for the pharmacy to verify pickup</Text>
+              <TextInput
+                value={pickupName}
+                onChangeText={setPickupName}
+                placeholder={user?.name?.trim() || 'Your name'}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                autoCapitalize="words"
+              />
+              <TextInput
+                value={pickupPhone}
+                onChangeText={setPickupPhone}
+                placeholder={user?.phone?.trim() || 'Phone number'}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                keyboardType="phone-pad"
+              />
+            </View>
+          </>
         ) : (
           <Pressable
             onPress={() =>
               router.push(
-                address && !addressReady
+                canDeliver && !addressReady
                   ? `/addresses?completeId=${encodeURIComponent(address.id)}&returnTo=Checkout`
-                  : '/addresses?returnTo=Checkout',
+                  : '/addresses',
               )
             }
             style={[styles.card, shadows.soft]}
@@ -345,63 +298,56 @@ export default function CheckoutScreen() {
               <Ionicons name="home" size={16} color={colors.accentDark} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>{address ? address.label : 'Add delivery address'}</Text>
-              {address ? (
-                <>
-                  <Text style={styles.cardMeta}>
-                    {address.recipientName || 'Recipient missing'} · {address.phone || 'Phone missing'}
-                  </Text>
-                  <Text style={styles.cardMeta}>{address.line}</Text>
-                  {!addressReady ? (
-                    <Text style={styles.warn}>
-                      Incomplete — tap to complete {missingAddressFields(address).join(', ')}
-                    </Text>
-                  ) : null}
-                </>
-              ) : (
-                <Text style={styles.cardMeta}>Required for home delivery</Text>
-              )}
+              <Text style={styles.cardTitle}>
+                {canDeliver ? address.label : 'Add delivery address'}
+              </Text>
+              <Text style={styles.cardMeta}>
+                {!canDeliver
+                  ? 'Required for Express/Standard. Without it, only Store Pickup works — and pickup is not assigned to riders.'
+                  : address.line}
+              </Text>
+              {canDeliver && !addressReady ? (
+                <Text style={styles.warnMeta}>
+                  Incomplete — tap to complete {missingAddressFields(address).join(', ')}
+                </Text>
+              ) : null}
             </View>
-            <Text style={styles.change}>
-              {!address ? 'Add' : addressReady ? 'Change' : 'Complete'}
-            </Text>
+            <Text style={styles.change}>{canDeliver ? (addressReady ? 'Change' : 'Complete') : 'Add'}</Text>
           </Pressable>
         )}
 
-        {!isPickup && addressReady ? (
+        {!isPickup && addressReady && canDeliver ? (
           <>
             <Text style={styles.section}>Nearby pharmacies that can deliver</Text>
             {nearbyStatus === 'loading' ? <Text style={styles.cardMeta}>Checking coverage…</Text> : null}
             {nearbyStatus === 'unavailable' ? (
-              <Text style={styles.warn}>{nearbyMessage || 'No pharmacies deliver to this address.'}</Text>
+              <Text style={styles.warnMeta}>{nearbyMessage || 'No pharmacies deliver to this address.'}</Text>
             ) : null}
             {nearbyStatus === 'error' ? (
-              <Text style={styles.warn}>{nearbyMessage || 'Coverage check failed.'}</Text>
+              <Text style={styles.warnMeta}>{nearbyMessage || 'Coverage check failed.'}</Text>
             ) : null}
-            {nearbyStatus === 'ready' && nearbyMessage ? <Text style={styles.cardMeta}>{nearbyMessage}</Text> : null}
+            {nearbyStatus === 'ready' && nearbyMessage ? (
+              <Text style={styles.cardMeta}>{nearbyMessage}</Text>
+            ) : null}
             {nearbyStores.map((store) => {
               const isSelected = store.id === selectedStoreId;
-              const selectedNearby = nearbyStores.find((row) => row.id === selectedStoreId);
-              // Only hint "in stock here" when the currently selected store is missing
-              // items that this pharmacy actually has — not on every fulfillable card.
-              const rescuedItems =
-                !isSelected && selectedNearby
-                  ? store.availability.filter(
-                      (item) =>
-                        item.available &&
-                        selectedNearby.availability.some(
-                          (row) => row.sku === item.sku && !row.available,
-                        ),
-                    )
-                  : [];
-              const missingHere = isSelected
-                ? store.availability.filter((item) => !item.available)
-                : [];
-
               return (
                 <Pressable
                   key={store.id}
-                  onPress={() => setSelectedStoreId(store.id)}
+                  onPress={() => {
+                    if (store.canFulfillAll) {
+                      void selectStoreForCheckout(store.id).catch((error: unknown) => {
+                        setOrderError(
+                          error instanceof Error
+                            ? error.message
+                            : 'Could not switch to the selected pharmacy',
+                        );
+                      });
+                    } else {
+                      // Partial coverage: do not remap/drop other stores' lines.
+                      preferCheckoutStoreId(store.id);
+                    }
+                  }}
                   style={[
                     styles.card,
                     shadows.soft,
@@ -423,37 +369,15 @@ export default function CheckoutScreen() {
                     Fee {formatMoney(store.deliveryFee)} · ETA ~{store.etaMinutes} min
                     {store.openUntil ? ` · Open until ${store.openUntil}` : ''}
                   </Text>
-                  {rescuedItems.map((item) => (
-                    <Text key={`${store.id}-${item.sku}-stock`} style={styles.inStockHint}>
-                      {item.name}: in stock at this store
-                    </Text>
-                  ))}
-                  {missingHere.map((item) => {
-                    const alt = nearbyStores.find(
-                      (candidate) =>
-                        candidate.id !== store.id &&
-                        candidate.availability.some((row) => row.sku === item.sku && row.available),
-                    );
-                    return (
-                      <View key={`${store.id}-${item.sku}`} style={styles.altRow}>
-                        <Text style={styles.warn}>
-                          {item.name}: not in stock here
-                          {alt ? ` · Available at ${alt.name}` : ''}
-                        </Text>
-                      </View>
-                    );
-                  })}
+                  {!store.canFulfillAll ? (
+                    <Text style={styles.warnMeta}>Some cart items may ship from another pharmacy</Text>
+                  ) : null}
                 </Pressable>
               );
             })}
             {nearbyStatus === 'unavailable' || nearbyStatus === 'error' ? (
-              <View style={{ gap: 8 }}>
+              <View style={{ gap: 8, marginBottom: spacing.md }}>
                 <PrimaryButton label="Retry coverage check" onPress={() => void refreshNearbyStores()} />
-                <PrimaryButton
-                  label="Change address"
-                  variant="outline"
-                  onPress={() => router.push('/addresses')}
-                />
               </View>
             ) : null}
           </>
@@ -467,7 +391,11 @@ export default function CheckoutScreen() {
               <Pressable
                 key={option.id}
                 onPress={() => setSelectedDeliveryId(option.id)}
-                style={[styles.deliveryCard, shadows.soft, selected && styles.deliverySelected]}
+                style={[
+                  styles.deliveryCard,
+                  shadows.soft,
+                  selected && styles.deliverySelected,
+                ]}
               >
                 <Text style={styles.deliveryTitle}>
                   {option.title}
@@ -479,13 +407,11 @@ export default function CheckoutScreen() {
                     : option.eta}
                 </Text>
                 <Text style={styles.free}>
-                  {option.id === 'pickup'
-                    ? 'Free'
-                    : quote && option.id === selectedDeliveryId
+                  {quote
+                    ? option.id === selectedDeliveryId
                       ? formatMoney(quote.deliveryCharge)
-                      : quote
-                        ? 'See charges'
-                        : 'Calculating…'}
+                      : option.priceLabel
+                    : option.priceLabel}
                 </Text>
               </Pressable>
             );
@@ -532,7 +458,14 @@ export default function CheckoutScreen() {
               : 'Prescription medicines need pharmacist verification before place order.'}
           </Text>
         ) : null}
-        {quoteError && !checkoutPlan?.split ? <Text style={styles.warn}>{quoteError}</Text> : null}
+        {quoteError && !checkoutPlan?.split ? (
+          <Text style={styles.errorText}>
+            {quoteError}
+            {/outside working hours|currently closed|not accepting/i.test(quoteError)
+              ? ' Orders can only be placed while the selected pharmacy is open and accepting orders.'
+              : ''}
+          </Text>
+        ) : null}
         {cartCount === 0 ? <Text style={styles.cardMeta}>Cart is empty. Add medicines before checkout.</Text> : null}
 
         <Text style={styles.section}>Charges</Text>
@@ -555,12 +488,6 @@ export default function CheckoutScreen() {
               <Text style={styles.cardTitle}>{formatMoney(quote.bfpCharge)}</Text>
             </View>
           ) : null}
-          {(quote?.discount ?? 0) > 0 ? (
-            <View style={styles.chargeRow}>
-              <Text style={styles.cardMeta}>Discount</Text>
-              <Text style={styles.cardTitle}>-{formatMoney(quote?.discount ?? 0)}</Text>
-            </View>
-          ) : null}
           <View style={styles.chargeRow}>
             <Text style={styles.cardTitle}>Total</Text>
             <Text style={styles.cardTitle}>{formatMoney(quote?.total ?? total)}</Text>
@@ -568,21 +495,12 @@ export default function CheckoutScreen() {
         </View>
 
         <Text style={styles.section}>Payment</Text>
-        <View style={styles.testModeBanner}>
-          <Text style={styles.testModeBannerText}>TEST MODE — card payments are simulated. No real charges.</Text>
-        </View>
+        <Text style={styles.paymentHint}>
+          Cash on Delivery creates an unpaid order. Debit and Credit use the backend TEST MODE simulator —
+          no real card charge and no live gateway credentials.
+        </Text>
         {paymentMethods.map((method) => {
           const selected = method.id === selectedPaymentId;
-          const badge =
-            method.type === 'apple_pay'
-              ? 'Pay'
-              : method.type === 'cod'
-                ? 'COD'
-                : method.type === 'credit_card'
-                  ? 'CR'
-                  : method.type === 'debit_card'
-                    ? 'DB'
-                    : 'CARD';
           return (
             <Pressable
               key={method.id}
@@ -592,92 +510,154 @@ export default function CheckoutScreen() {
               <View
                 style={[
                   styles.payBadge,
-                  method.type === 'apple_pay'
-                    ? styles.apple
-                    : method.type === 'cod'
-                      ? styles.cod
-                      : styles.visa,
+                  method.type === 'cod' ? styles.codBadge : styles.visa,
                 ]}
               >
                 <Text
                   style={[
                     styles.payBadgeText,
-                    (method.type === 'card' ||
-                      method.type === 'debit_card' ||
-                      method.type === 'credit_card' ||
-                      method.type === 'cod') && { color: '#1A237E' },
+                    method.type !== 'cod' && { color: '#1A237E' },
                   ]}
                 >
-                  {badge}
+                  {paymentBadgeLabel(method.type)}
                 </Text>
               </View>
-              <Text style={styles.paymentLabel}>
-                {method.label}
-                {method.detail ? ` ${method.detail}` : ''}
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.paymentLabel}>
+                  {method.label}
+                  {method.detail ? ` ${method.detail}` : ''}
+                </Text>
+                {selected ? (
+                  <Text style={styles.paymentCaption}>{paymentMethodCaption(method.label)}</Text>
+                ) : null}
+              </View>
               <View style={[styles.radio, selected && styles.radioOn]}>
                 {selected ? <View style={styles.radioDot} /> : null}
               </View>
             </Pressable>
           );
         })}
+
+        {needsCardForm ? (
+          <View style={[styles.card, shadows.soft, styles.cardForm]}>
+            <Text style={styles.cardTitle}>TEST MODE card details</Text>
+            <Text style={styles.cardMeta}>{testCardHint}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Cardholder name"
+              placeholderTextColor={colors.textSecondary}
+              value={cardholderName}
+              onChangeText={setCardholderName}
+              autoCapitalize="words"
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Card number"
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="number-pad"
+              value={cardNumber}
+              onChangeText={setCardNumber}
+            />
+            <View style={styles.cardRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="MM/YY"
+                placeholderTextColor={colors.textSecondary}
+                value={cardExpiry}
+                onChangeText={setCardExpiry}
+              />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="CVV"
+                placeholderTextColor={colors.textSecondary}
+                keyboardType="number-pad"
+                secureTextEntry
+                value={cardCvv}
+                onChangeText={setCardCvv}
+              />
+            </View>
+            <Pressable
+              onPress={() => {
+                const card = successTestCard || {
+                  number: '4111111111111111',
+                  expiryHint: '12/30',
+                  cvvHint: '123',
+                };
+                setCardholderName((prev) => (prev.trim() ? prev : 'TEST CARDHOLDER'));
+                setCardNumber(card.number);
+                setCardExpiry(card.expiryHint);
+                setCardCvv(card.cvvHint);
+                setOrderError('');
+              }}
+            >
+              <Text style={styles.fillTestCard}>Use success test card</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
-        <View style={styles.footerInfo}>
-          <Text style={styles.footerMeta} numberOfLines={1}>
+        <View>
+          <Text style={styles.footerMeta}>
             {cartCount} items · {delivery?.title ?? 'Delivery'}
           </Text>
-          {orderError ? <Text style={styles.warn}>{orderError}</Text> : null}
+          {orderError ? <Text style={styles.errorText}>{orderError}</Text> : null}
           <Text style={styles.footerTotal}>{formatMoney(quote?.total ?? total)}</Text>
         </View>
         <PrimaryButton
           label={
             processing
-              ? 'Processing...'
+              ? needsCardForm
+                ? 'Paying…'
+                : 'Processing...'
               : cartCount === 0
                 ? 'Cart is empty'
-                : !isPickup && !address
-                  ? 'Add address'
-                  : !isPickup && !addressReady
-                    ? 'Complete address'
-                    : !isPickup && !quote
-                      ? 'Calculating charges…'
-                      : !isPickup && quoteError
-                        ? 'Fix charges to continue'
-                        : isPickup
-                          ? 'Place pickup order'
-                          : checkoutPlan?.split
-                            ? 'Place split orders'
-                            : isCod
-                              ? 'Place COD order'
-                              : isCardPayment
-                                ? 'Pay with card'
-                                : 'Place Order'
+                : quoteBlocking
+                  ? 'Fix charges first'
+                  : !isPickup && !canDeliver
+                    ? 'Add address'
+                    : !isPickup && !addressReady
+                      ? 'Complete address'
+                      : needsCardForm && !cardReady
+                        ? 'Enter test card'
+                        : needsCardForm
+                          ? 'Pay & place order'
+                          : isPickup
+                            ? 'Place pickup order'
+                            : 'Place Order'
           }
           loading={processing}
-          disabled={processing || cartCount === 0 || deliveryBlocked || Boolean(pickupBlocked)}
+          disabled={
+            processing ||
+            cartCount === 0 ||
+            quoteBlocking ||
+            (!isPickup && !canDeliver) ||
+            (!isPickup && !addressReady) ||
+            (needsCardForm && !cardReady)
+          }
           onPress={onPay}
-          style={styles.footerBtn}
+          style={{ flex: 1, marginLeft: 16 }}
         />
       </View>
-
-      <CardPaymentModal
-        visible={cardPayOpen}
-        amount={quote?.total ?? total}
-        method={cardMethod}
-        methodLabel={selectedPayment?.label ?? 'Card'}
-        onClose={() => setCardPayOpen(false)}
-        onSuccess={onCardPaid}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.xl, paddingBottom: 24 },
-  section: { marginTop: spacing.lg, marginBottom: spacing.sm, color: colors.textSecondary, fontWeight: '600' },
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: 24,
+  },
+  section: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -686,7 +666,31 @@ const styles = StyleSheet.create({
     borderRadius: radii.xl,
     padding: spacing.lg,
   },
-  chargeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+  cardForm: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    marginTop: spacing.md,
+    gap: 10,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    backgroundColor: colors.background,
+  },
+  chargeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+  },
   homeIcon: {
     width: 36,
     height: 36,
@@ -695,21 +699,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitle: { fontWeight: '700', color: colors.text },
-  cardMeta: { marginTop: 2, color: colors.textSecondary, fontSize: 13 },
-  change: { color: colors.accentDark, fontWeight: '700' },
-  warn: { color: colors.danger, fontSize: 13, fontWeight: '600', marginBottom: 6 },
-  label: { fontWeight: '600', color: colors.text, fontSize: 13 },
-  input: {
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
+  cardTitle: {
+    fontWeight: '700',
     color: colors.text,
-    backgroundColor: colors.backgroundAlt,
   },
-  deliveryRow: { flexDirection: 'row', gap: spacing.md },
+  cardMeta: {
+    marginTop: 2,
+    color: colors.textSecondary,
+    fontSize: 13,
+  },
+  warnMeta: {
+    marginTop: 6,
+    color: '#B42318',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  errorText: {
+    marginTop: 6,
+    color: '#B42318',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  change: {
+    color: colors.accentDark,
+    fontWeight: '700',
+  },
+  deliveryRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
   deliveryCard: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -718,20 +736,17 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  deliverySelected: { borderColor: colors.borderStrong },
-  deliveryTitle: { fontWeight: '700', color: colors.text },
-  free: { marginTop: 8, color: colors.accentDark, fontWeight: '700' },
-  testModeBanner: {
-    backgroundColor: colors.chipOrange,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.md,
+  deliverySelected: {
+    borderColor: colors.borderStrong,
   },
-  testModeBannerText: {
-    color: colors.chipOrangeText,
+  deliveryTitle: {
     fontWeight: '700',
-    fontSize: 12,
+    color: colors.text,
+  },
+  free: {
+    marginTop: 8,
+    color: colors.accentDark,
+    fontWeight: '700',
   },
   paymentCard: {
     flexDirection: 'row',
@@ -742,12 +757,46 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
-  payBadge: { minWidth: 52, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  apple: { backgroundColor: colors.primary },
-  visa: { backgroundColor: '#E8EEFF' },
-  cod: { backgroundColor: '#E7F6EE' },
-  payBadgeText: { color: colors.primaryContrast, fontWeight: '800', fontSize: 11 },
-  paymentLabel: { flex: 1, fontWeight: '600', color: colors.text },
+  payBadge: {
+    minWidth: 52,
+    height: 28,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  codBadge: {
+    backgroundColor: colors.primary,
+  },
+  visa: {
+    backgroundColor: '#E8EEFF',
+  },
+  payBadgeText: {
+    color: colors.primaryContrast,
+    fontWeight: '800',
+    fontSize: 11,
+  },
+  paymentHint: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  paymentLabel: {
+    fontWeight: '600',
+    color: colors.text,
+  },
+  paymentCaption: {
+    marginTop: 4,
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  fillTestCard: {
+    color: colors.accentDark,
+    fontWeight: '700',
+    fontSize: 13,
+  },
   radio: {
     width: 22,
     height: 22,
@@ -757,24 +806,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  radioOn: {
+    borderColor: colors.primary,
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.primary,
+  },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
   },
-  footerInfo: { flex: 1, minWidth: 0, flexShrink: 1, paddingRight: 4 },
-  footerBtn: { flexGrow: 0, flexShrink: 0, minWidth: 152, maxWidth: 200, paddingHorizontal: 18 },
-  footerMeta: { color: colors.textSecondary, fontSize: 13 },
-  footerTotal: { marginTop: 2, fontSize: 24, fontWeight: '700', color: colors.text },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  altRow: { marginTop: 8, gap: 4 },
-  storeSelected: { borderWidth: 1.5, borderColor: colors.borderStrong },
-  inStockHint: { marginTop: 8, color: colors.accentDark, fontSize: 13, fontWeight: '600' },
-  splitBlock: { paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  footerMeta: {
+    color: colors.textSecondary,
+    fontSize: 13,
+  },
+  footerTotal: {
+    marginTop: 2,
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  storeSelected: {
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+  },
+  splitBlock: {
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
   confirmRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -783,5 +853,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.backgroundAlt,
   },
-  confirmOn: { backgroundColor: colors.accentSoft },
+  confirmOn: {
+    backgroundColor: colors.accentSoft,
+  },
 });

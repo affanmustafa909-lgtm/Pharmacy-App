@@ -24,6 +24,8 @@ export type Product = {
   sku?: string;
   /** Local require() image or remote URI from the API */
   image?: number | { uri: string };
+  /** Bundled SKU photo used only when the remote API image fails to load */
+  imageFallback?: number | { uri: string };
 };
 
 export type CartItem = {
@@ -34,17 +36,52 @@ export type CartItem = {
 export type Address = {
   id: string;
   label: string;
-  recipientName: string;
-  phone: string;
-  houseNo: string;
-  street: string;
-  area: string;
-  city: string;
-  landmark?: string;
-  deliveryInstructions?: string;
   line: string;
+  street?: string;
+  subCity?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+  landmark?: string;
+  phone?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  isDefault?: boolean;
+  /** Remote-compatible optional fields (accepted when API returns them). */
+  recipientName?: string;
+  houseNo?: string;
+  area?: string;
   lat?: number | null;
   lng?: number | null;
+  deliveryInstructions?: string;
+};
+
+export type GeocodedPlace = {
+  displayName: string;
+  street: string;
+  subCity: string;
+  city: string;
+  state: string;
+  country: string;
+  postalCode: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type AddressInput = {
+  label: string;
+  line?: string;
+  street?: string;
+  subCity?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+  landmark?: string;
+  phone?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   isDefault?: boolean;
 };
 
@@ -100,7 +137,7 @@ export type DeliveryOption = {
 
 export type PaymentMethod = {
   id: string;
-  type: 'apple_pay' | 'card' | 'debit_card' | 'credit_card' | 'cod' | 'other';
+  type: 'cod' | 'debit_card' | 'credit_card' | 'apple_pay' | 'card' | 'other';
   label: string;
   detail?: string;
 };
@@ -111,6 +148,59 @@ export type ChatMessage = {
   text: string;
 };
 
+export type PharmacistChatMessage = {
+  id: string;
+  from: 'patient' | 'staff';
+  text: string;
+  at: string;
+  createdAt: string;
+};
+
+/** Order-scoped rider ↔ customer message from GET/POST /orders/:number/messages */
+export type OrderChatMessage = {
+  id: string;
+  senderRole: 'rider' | 'customer';
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type PharmacistThreadStore = {
+  id: string;
+  name: string;
+  address: string;
+  openUntil: string;
+  pharmacist?: string;
+};
+
+export type PharmacistThread = {
+  id: string;
+  customerId: string;
+  storeId?: string | null;
+  online: boolean;
+  unread: number;
+  store?: PharmacistThreadStore | null;
+};
+
+export type AiChatResponse = {
+  available: boolean;
+  provider: string | null;
+  reply: string;
+  safety: {
+    clinical: boolean;
+    emergency: boolean;
+    redirectedToPharmacist: boolean;
+  };
+  products?: {
+    id: string;
+    name: string;
+    brand: string;
+    inStock: boolean;
+    price: number;
+    rxRequired: boolean;
+  }[];
+};
+
 export type MobileConfig = {
   heroLight: string;
   heroBold: string;
@@ -119,7 +209,8 @@ export type MobileConfig = {
   paymentMethods: PaymentMethod[];
   aiMessages: ChatMessage[];
   tracking: {
-    riderName: string;
+    /** Optional display hint only — never invent an assigned rider from this. */
+    riderName?: string;
     expressEtaMinutes: number;
     standardEtaMinutes: number;
     pickupEtaMinutes?: number;
@@ -151,11 +242,13 @@ export type OrderItem = {
 
 export type Order = {
   id: string;
+  /** All order numbers from a multi-store split checkout (includes primary id). */
+  relatedOrderIds?: string[];
   total: number;
   itemCount: number;
   deliveryType: DeliveryOption['id'];
   paymentLabel: string;
-  paymentStatus?: 'paid' | 'unpaid';
+  paymentStatus?: string;
   transactionId?: string | null;
   createdAt: string;
   status?: string;
@@ -165,7 +258,8 @@ export type Order = {
   addressLine?: string;
   recipientName?: string;
   recipientPhone?: string;
-  riderName?: string | null;
+  /** Backend-assigned rider name when known; null/empty means unassigned. */
+  riderName: string | null;
   riderPhone?: string | null;
   waitingForRider?: boolean;
   etaMinutes: number;
@@ -189,6 +283,31 @@ export type Reminder = {
   productId?: string | null;
   orderNumber?: string | null;
   snoozedUntil?: string | null;
+  kind?: 'dose' | 'reorder' | string;
+  intervalDays?: number;
+  nextFireAt?: string | null;
+  lastNotifiedAt?: string | null;
+};
+
+export type BuyAgainLine = {
+  sku: string;
+  name: string;
+  quantity: number;
+  productId?: string;
+  storeId?: string;
+  price?: number;
+  previousPrice?: number;
+  stock?: number;
+  rxRequired?: boolean;
+  available: boolean;
+  reason?: string | null;
+};
+
+export type BuyAgainResult = {
+  orderNumber: string;
+  storeId: string;
+  storeName?: string;
+  lines: BuyAgainLine[];
 };
 
 export type Pharmacy = {
@@ -327,4 +446,17 @@ export type AppNotification = {
   data?: Record<string, unknown>;
   read: boolean;
   createdAt: string;
+};
+
+/** Pharmacy/order review returned by POST /reviews/orders/:number and GET /reviews/mine */
+export type StoreReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+  orderNumber: string;
+  orderStatus: string;
+  storeId: string;
+  storeName: string;
 };

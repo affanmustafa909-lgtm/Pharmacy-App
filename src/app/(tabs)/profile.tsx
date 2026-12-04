@@ -4,38 +4,31 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 const MENU = [
-  { label: 'My orders', icon: 'receipt-outline' as const, href: '/orders', auth: true },
-  { label: 'Account settings', icon: 'settings-outline' as const, href: '/account-settings', auth: true },
-  { label: 'My Requests', icon: 'document-text-outline' as const, href: '/prescriptions', auth: true },
-  { label: 'Notifications', icon: 'notifications-outline' as const, href: '/notifications', auth: true },
-  { label: 'Addresses', icon: 'home-outline' as const, href: '/addresses', auth: true },
-  { label: 'Reminders', icon: 'alarm-outline' as const, href: '/reminders', auth: true },
-  { label: 'Nearby pharmacies', icon: 'location-outline' as const, href: '/pharmacies', auth: false },
-  { label: 'Favorites', icon: 'heart-outline' as const, href: '/', auth: false },
-  { label: 'Help & support', icon: 'help-circle-outline' as const, href: '/(tabs)/ai', auth: false },
+  { label: 'My orders', icon: 'receipt-outline' as const, href: '/orders' },
+  { label: 'Account settings', icon: 'settings-outline' as const, href: '/account-settings' },
+  { label: 'My reviews', icon: 'star-outline' as const, href: '/reviews' },
+  { label: 'Prescriptions', icon: 'document-text-outline' as const, href: '/prescriptions' },
+  { label: 'Notifications', icon: 'notifications-outline' as const, href: '/notifications' },
+  { label: 'Addresses', icon: 'home-outline' as const, href: '/addresses' },
+  { label: 'Reminders', icon: 'alarm-outline' as const, href: '/reminders' },
+  { label: 'Nearby pharmacies', icon: 'location-outline' as const, href: '/pharmacies' },
+  { label: 'Favorites', icon: 'heart-outline' as const, href: '/favorites' },
+  { label: 'Help & support', icon: 'help-circle-outline' as const, href: '/(tabs)/ai' },
 ];
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { favorites, lastOrder, user, orderCount, selectedAddressId, addresses, isAuthenticated, signOut } = useApp();
+  const { favorites, lastOrder, user, orderCount, selectedAddressId, addresses, signOut } = useApp();
   const home = addresses.find((item) => item.id === selectedAddressId) ?? addresses[0] ?? {
     id: '',
     label: 'Address',
-    recipientName: '',
-    phone: '',
-    houseNo: '',
-    street: '',
-    area: '',
-    city: '',
     line: 'Add an address at checkout',
   };
-  const displayName = isAuthenticated ? user?.name ?? 'Customer' : 'Guest';
-  const initials = displayName
+  const initials = (user?.name ?? 'H')
     .split(' ')
     .map((part) => part[0])
     .join('')
@@ -58,24 +51,11 @@ export default function ProfileScreen() {
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.name}>{displayName}</Text>
-          <Text style={styles.meta}>
-            {isAuthenticated ? user?.email ?? '' : 'Browsing as guest — sign in to check out'}
-          </Text>
-          {isAuthenticated ? <Text style={styles.meta}>{user?.phone || user?.city || ''}</Text> : null}
+          <Text style={styles.name}>{user?.name ?? 'Loading…'}</Text>
+          <Text style={styles.meta}>{user?.email ?? ''}</Text>
+          <Text style={styles.meta}>{user?.phone || user?.city || ''}</Text>
         </View>
       </View>
-
-      {!isAuthenticated ? (
-        <View style={{ marginTop: spacing.lg, gap: 10 }}>
-          <PrimaryButton label="Sign in" onPress={() => router.push('/auth?returnTo=Profile')} />
-          <PrimaryButton
-            label="Create account"
-            variant="outline"
-            onPress={() => router.push('/signup?returnTo=Profile')}
-          />
-        </View>
-      ) : null}
 
       <View style={[styles.stats, shadows.soft]}>
         <View style={styles.stat}>
@@ -108,25 +88,7 @@ export default function ProfileScreen() {
         {MENU.map((item, index) => (
           <Pressable
             key={item.label}
-            onPress={() => {
-              if (item.auth && !isAuthenticated) {
-                const returnTo =
-                  item.href === '/orders'
-                    ? 'Orders'
-                    : item.href === '/addresses'
-                      ? 'Addresses'
-                      : item.href === '/reminders'
-                        ? 'Reminders'
-                        : item.href === '/prescriptions'
-                          ? 'My Requests'
-                          : item.href === '/notifications'
-                            ? 'Notifications'
-                            : 'Profile';
-                router.push(`/auth?returnTo=${returnTo}`);
-                return;
-              }
-              router.push(item.href as never);
-            }}
+            onPress={() => router.push(item.href as never)}
             style={[styles.menuItem, index < MENU.length - 1 && styles.menuBorder]}
           >
             <View style={styles.menuLeft}>
@@ -138,16 +100,32 @@ export default function ProfileScreen() {
         ))}
       </View>
 
-      {isAuthenticated ? (
+      <View style={[styles.accountActions, shadows.soft]}>
         <Pressable
-          style={[styles.signOut, shadows.soft]}
+          style={styles.menuItem}
           onPress={() => {
-            void signOut();
+            signOut();
           }}
         >
-          <Text style={styles.signOutText}>Sign out</Text>
+          <View style={styles.menuLeft}>
+            <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+            <Text style={[styles.menuLabel, { color: colors.danger }]}>Sign out</Text>
+          </View>
         </Pressable>
-      ) : null}
+        <View style={styles.menuBorder} />
+        <Pressable
+          style={styles.menuItem}
+          onPress={() => {
+            signOut();
+          }}
+        >
+          <View style={styles.menuLeft}>
+            <Ionicons name="swap-horizontal-outline" size={18} color={colors.text} />
+            <Text style={styles.menuLabel}>Switch account</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -273,16 +251,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  signOut: {
+  accountActions: {
     marginTop: spacing.lg,
-    marginBottom: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  signOutText: {
-    fontWeight: '700',
-    color: colors.danger,
+    overflow: 'hidden',
   },
 });

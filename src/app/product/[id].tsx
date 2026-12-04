@@ -22,10 +22,17 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { ProductVisual } from '@/components/ProductVisual';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { useApp } from '@/context/AppContext';
-import { loadAvailability, loadProductAlternatives, notifyBackInStock } from '@/lib/api';
+import {
+  loadAvailability,
+  loadMedicineAlternatives,
+  loadProduct,
+  notifyBackInStock,
+  toProduct,
+  type MedicineAlternative,
+} from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
-import type { AlternativeMedicine, Product, StoreAvailability } from '@/types';
+import type { Product, StoreAvailability } from '@/types';
 
 const { width } = Dimensions.get('window');
 const CARD = width * 0.72;
@@ -46,20 +53,26 @@ export default function ProductDetailScreen() {
     catalogStatus,
     refreshCatalog,
     setSelectedStoreId,
-    beginCheckout,
-    isAuthenticated,
   } = useApp();
   const routeProduct = getProduct(id);
   const listRef = useRef<FlatList<Product>>(null);
   const [qty, setQty] = useState(1);
   const [expanded, setExpanded] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, products.findIndex((p) => p.id === id)));
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const idx = products.findIndex((p) => p.id === id);
+    return idx >= 0 ? idx : 0;
+  });
+  const [remoteProduct, setRemoteProduct] = useState<Product | null>(null);
+  const [productMissing, setProductMissing] = useState(false);
   const [availability, setAvailability] = useState<StoreAvailability[]>([]);
   const [showStores, setShowStores] = useState(false);
   const [notifyMsg, setNotifyMsg] = useState('');
-  const [alternatives, setAlternatives] = useState<AlternativeMedicine[]>([]);
-  const [altNote, setAltNote] = useState('');
-  const [altLoading, setAltLoading] = useState(false);
+  const [altsLoading, setAltsLoading] = useState(false);
+  const [altsError, setAltsError] = useState('');
+  const [exactAlts, setExactAlts] = useState<MedicineAlternative[]>([]);
+  const [relatedAlts, setRelatedAlts] = useState<MedicineAlternative[]>([]);
+  const [altsMessage, setAltsMessage] = useState('');
+  const [altsSafety, setAltsSafety] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -68,39 +81,72 @@ export default function ProductDetailScreen() {
   );
 
   useEffect(() => {
-    const index = Math.max(0, products.findIndex((p) => p.id === id));
-    setActiveIndex(index);
+    const index = products.findIndex((p) => p.id === id);
     setQty(1);
     setExpanded(false);
-    if (products.length === 0) return;
-    requestAnimationFrame(() => {
-      listRef.current?.scrollToOffset({ offset: index * ITEM_WIDTH, animated: false });
-    });
-  }, [id, products]);
-
-  const product = products[activeIndex] ?? routeProduct;
-
-  useEffect(() => {
-    if (!product?.id) {
-      setAlternatives([]);
-      setAltNote('');
+    setProductMissing(false);
+    if (index >= 0) {
+      setRemoteProduct(null);
+      setActiveIndex(index);
+      requestAnimationFrame(() => {
+        listRef.current?.scrollToOffset({ offset: index * ITEM_WIDTH, animated: false });
+      });
+      return;
+    }
+    // Missing from local catalog — fetch by id instead of falling back to products[0].
+    if (!id) {
+      setProductMissing(true);
       return;
     }
     let cancelled = false;
-    setAltLoading(true);
-    void loadProductAlternatives(product.id, product.storeId)
-      .then((result) => {
+    void loadProduct(id)
+      .then((fetched) => {
         if (cancelled) return;
-        setAlternatives([...(result.exactAlternatives || []), ...(result.relatedAlternatives || [])]);
-        setAltNote(result.message || result.safetyNote || '');
+        setRemoteProduct(fetched);
+        setProductMissing(false);
       })
       .catch(() => {
         if (cancelled) return;
-        setAlternatives([]);
-        setAltNote('');
+        setRemoteProduct(null);
+        setProductMissing(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, products]);
+
+  const product =
+    (products.find((p) => p.id === id) ??
+      (products[activeIndex]?.id === id ? products[activeIndex] : undefined) ??
+      routeProduct ??
+      remoteProduct) ||
+    undefined;
+
+  useEffect(() => {
+    if (!product?.id) {
+      setExactAlts([]);
+      setRelatedAlts([]);
+      return;
+    }
+    let cancelled = false;
+    setAltsLoading(true);
+    setAltsError('');
+    void loadMedicineAlternatives(product.id, product.storeId)
+      .then((payload) => {
+        if (cancelled) return;
+        setExactAlts(payload.exactAlternatives ?? []);
+        setRelatedAlts(payload.relatedAlternatives ?? []);
+        setAltsMessage(payload.message || '');
+        setAltsSafety(payload.safetyNote || '');
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setExactAlts([]);
+        setRelatedAlts([]);
+        setAltsError(error instanceof Error ? error.message : 'Could not load alternatives');
       })
       .finally(() => {
-        if (!cancelled) setAltLoading(false);
+        if (!cancelled) setAltsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -130,8 +176,15 @@ export default function ProductDetailScreen() {
       <View style={[styles.screen, { paddingTop: insets.top, paddingHorizontal: 24 }]}>
         <CircleButton icon="chevron-back" onPress={() => router.back()} />
         <Text style={styles.title}>
-          {catalogStatus === 'loading' ? 'Loading medicine…' : 'This medicine is not available.'}
+          {catalogStatus === 'loading' && !productMissing
+            ? 'Loading medicine…'
+            : productMissing
+              ? 'This medicine was not found.'
+              : 'Loading medicine…'}
         </Text>
+        {productMissing ? (
+          <PrimaryButton label="Go back" onPress={() => router.back()} style={{ marginTop: 16 }} />
+        ) : null}
       </View>
     );
   }
@@ -177,7 +230,7 @@ export default function ProductDetailScreen() {
                 {item.id === product.id ? (
                   <Pressable
                     onPress={() => {
-                      void toggleFavorite(product.id).catch(() => undefined);
+                      void toggleFavorite(product.id);
                     }}
                     style={[styles.heart, shadows.soft]}
                   >
@@ -307,77 +360,61 @@ export default function ProductDetailScreen() {
 
           <View style={styles.altBlock}>
             <Text style={styles.storeTitle}>Same formula / Alternatives</Text>
-            {altLoading ? (
-              <Text style={styles.unitPrice}>Looking up related medicines…</Text>
-            ) : alternatives.length === 0 ? (
-              <Text style={styles.unitPrice}>
-                {altNote || 'No other same-ingredient medicines found at this pharmacy.'}
-              </Text>
-            ) : (
-              <>
-                {altNote ? <Text style={styles.unitPrice}>{altNote}</Text> : null}
-                {alternatives.map((item) => (
-                  <Pressable
-                    key={item.id}
-                    style={styles.storeRow}
-                    onPress={() => {
-                      if (item.storeId) setSelectedStoreId(item.storeId);
-                      router.push(`/product/${item.id}`);
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.storeName}>{item.name}</Text>
-                      <Text style={styles.unitPrice}>
-                        {[item.matchLabel, item.strength, item.unitLabel].filter(Boolean).join(' · ')}
-                        {item.inStock ? ` · ${item.stock} in stock` : ' · Out of stock'}
-                      </Text>
-                    </View>
-                    <Text style={styles.storePrice}>{formatMoney(item.price)}</Text>
-                  </Pressable>
-                ))}
-              </>
-            )}
+            <Text style={styles.unitPrice}>
+              {altsSafety ||
+                'Formula matches are not a clinical interchangeability claim. Ask a pharmacist before substituting.'}
+            </Text>
+            {altsLoading ? <Text style={styles.unitPrice}>Loading alternatives…</Text> : null}
+            {altsError ? <Text style={styles.notifyMsg}>{altsError}</Text> : null}
+            {!altsLoading && !altsError && exactAlts.length === 0 && relatedAlts.length === 0 ? (
+              <Text style={styles.unitPrice}>{altsMessage || 'No same-formula alternatives found.'}</Text>
+            ) : null}
+            {[...exactAlts, ...relatedAlts].map((item, index) => {
+              const mapped = toProduct(item, index);
+              return (
+                <Pressable
+                  key={item.id}
+                  style={styles.storeRow}
+                  onPress={() => router.push(`/product/${item.id}`)}
+                >
+                  <ProductVisual product={mapped} compact style={styles.altThumb} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.storeName}>{item.name}</Text>
+                    <Text style={styles.unitPrice}>
+                      {[item.brand, item.strength, item.unitLabel, item.matchLabel].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text style={styles.unitPrice}>
+                      {item.inStock ? 'In stock' : 'Out of stock'} · {formatMoney(item.price)}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <View style={styles.footerRow}>
-          <PrimaryButton
-            label={
-              product.rxRequired && product.inStock
-                ? `Add ${qty}`
-                : product.inStock
-                  ? `Add ${qty}`
-                  : 'Unavailable'
-            }
-            icon="bag-outline"
-            variant="outline"
-            style={{ flex: 1 }}
-            onPress={() => {
-              if (!product.inStock) return;
+        <PrimaryButton
+          label={
+            product.rxRequired && product.inStock
+              ? `Add ${qty} · Rx required`
+              : product.inStock
+                ? `Add ${qty} · ${formatMoney(lineTotal)}`
+                : 'Unavailable'
+          }
+          icon="bag-outline"
+          onPress={() => {
+            if (!product.inStock) return;
+            try {
               addToCart(product.id, qty);
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.toCart();
-            }}
-          />
-          <PrimaryButton
-            label={product.inStock ? `Buy · ${formatMoney(lineTotal)}` : 'Unavailable'}
-            style={{ flex: 1.2 }}
-            disabled={!product.inStock}
-            onPress={() => {
-              if (!product.inStock) return;
-              addToCart(product.id, qty);
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              if (isAuthenticated) {
-                router.push('/checkout');
-                return;
-              }
-              beginCheckout();
-              router.push('/auth?returnTo=Checkout');
-            }}
-          />
-        </View>
+            } catch {
+              router.toCart();
+            }
+          }}
+        />
       </View>
     </View>
   );
@@ -497,14 +534,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  altBlock: {
-    marginTop: spacing.xl,
-    gap: 8,
-  },
   notifyMsg: {
     marginTop: 8,
     color: colors.textSecondary,
     fontSize: 13,
+  },
+  altBlock: {
+    marginTop: spacing.xl,
+    gap: 8,
+  },
+  altThumb: {
+    width: 52,
+    minHeight: 52,
   },
   storeList: {
     marginTop: spacing.lg,
@@ -563,9 +604,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: 10,
   },
 });

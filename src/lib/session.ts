@@ -2,7 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { CartItem } from '../types';
 
-const TOKEN_KEY = 'hera.customer.token';
+/**
+ * Auth token persistence is owned by `api.ts` (Keychain + legacy AsyncStorage migration).
+ * Do not duplicate token read/write here — use:
+ *   persistCustomerSession / restoreCustomerSession / clearCustomerSession / getCustomerToken
+ *
+ * The helpers below remain for optional guest cart / pending-flow storage only.
+ */
+
 const CART_KEY = 'hera.customer.cart';
 const STORE_KEY = 'hera.customer.storeId';
 const PENDING_KEY = 'hera.customer.pendingCheckout';
@@ -27,22 +34,6 @@ export type PendingPhoto = {
   storeId?: string | null;
   phase?: string;
 };
-
-export async function loadStoredToken() {
-  return (await AsyncStorage.getItem(TOKEN_KEY)) ?? '';
-}
-
-export async function saveStoredToken(token: string) {
-  if (!token) {
-    await AsyncStorage.removeItem(TOKEN_KEY);
-    return;
-  }
-  await AsyncStorage.setItem(TOKEN_KEY, token);
-}
-
-export async function clearStoredToken() {
-  await AsyncStorage.removeItem(TOKEN_KEY);
-}
 
 export async function loadStoredCart(): Promise<CartItem[]> {
   try {

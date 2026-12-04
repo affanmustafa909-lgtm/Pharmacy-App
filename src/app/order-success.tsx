@@ -1,49 +1,63 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import React, { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
-  ReduceMotion,
   ZoomIn,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfettiBurst } from '@/components/ConfettiBurst';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
+import { paymentMethodCaption } from '@/lib/customerCleanup';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 export default function OrderSuccessScreen() {
-  const insets = useSafeAreaInsets();
   const { lastOrder } = useApp();
   const ring = useSharedValue(0.85);
 
   useEffect(() => {
+    if (!lastOrder) {
+      const timer = setTimeout(() => {
+        router.replace('/orders');
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+
     ring.value = withDelay(
       120,
       withTiming(1.15, { duration: 700, easing: Easing.out(Easing.cubic) }),
     );
-  }, [ring]);
+
+    const timer = setTimeout(() => {
+      router.replace(`/track-order?orderNumber=${encodeURIComponent(lastOrder.id)}`);
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [lastOrder, ring]);
 
   const ringStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ring.value }],
-    opacity: Math.max(0, 2 - ring.value),
+    opacity: 2 - ring.value,
   }));
 
   if (!lastOrder) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 20) }]}>
-        <View style={styles.content}>
-          <Text style={styles.title}>Order unavailable</Text>
-          <Text style={styles.subtitle}>Open My orders to view recent purchases.</Text>
+      <View style={styles.screen}>
+        <Animated.Text entering={FadeIn.delay(80)} style={styles.title}>
+          Order details unavailable
+        </Animated.Text>
+        <Animated.Text entering={FadeIn.delay(120)} style={styles.subtitle}>
+          We could not load this order on the device. Opening your orders…
+        </Animated.Text>
+        <Animated.View entering={FadeInDown.delay(160)} style={styles.actions}>
           <PrimaryButton label="View orders" onPress={() => router.replace('/orders')} />
           <PrimaryButton
             label="Back to Home"
@@ -51,135 +65,90 @@ export default function OrderSuccessScreen() {
             onPress={() => router.replace('/')}
             style={{ marginTop: 12 }}
           />
-        </View>
+        </Animated.View>
       </View>
     );
   }
 
-  const orderId = lastOrder.id;
-  const total = lastOrder.total;
-  const payment = lastOrder.paymentLabel;
-  const paymentStatus = lastOrder.paymentStatus ?? 'paid';
-
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 20) }]}>
+    <View style={styles.screen}>
       <ConfettiBurst />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-        <View style={styles.iconWrap}>
-          <Animated.View style={[styles.ring, ringStyle]} />
-          <Animated.View
-            entering={ZoomIn.duration(420).reduceMotion(ReduceMotion.Never)}
-            style={[styles.icon, shadows.medium]}
-          >
-            <Ionicons name="checkmark" size={42} color={colors.primaryContrast} />
-          </Animated.View>
+      <View style={styles.iconWrap}>
+        <Animated.View style={[styles.ring, ringStyle]} />
+        <Animated.View entering={ZoomIn.duration(420)} style={[styles.icon, shadows.medium]}>
+          <Ionicons name="checkmark" size={42} color={colors.primaryContrast} />
+        </Animated.View>
+      </View>
+      <Animated.Text entering={FadeIn.delay(120)} style={styles.title}>
+        Order Placed!
+      </Animated.Text>
+      <Animated.Text entering={FadeIn.delay(200)} style={styles.subtitle}>
+        Order #{lastOrder.id} · {formatMoney(lastOrder.total)}
+        {'\n'}
+        {paymentMethodCaption(lastOrder.paymentLabel, {
+          paid: lastOrder.paymentStatus === 'paid' || Boolean(lastOrder.transactionId),
+          transactionId: lastOrder.transactionId,
+        })}
+      </Animated.Text>
+
+      <Animated.View entering={FadeInDown.delay(240)} style={styles.receipt}>
+        <View style={styles.receiptRow}>
+          <Text style={styles.receiptLabel}>Products</Text>
+          <Text style={styles.receiptValue}>{formatMoney(lastOrder.productSubtotal ?? lastOrder.total)}</Text>
         </View>
+        <View style={styles.receiptRow}>
+          <Text style={styles.receiptLabel}>Delivery</Text>
+          <Text style={styles.receiptValue}>{formatMoney(lastOrder.deliveryCharge ?? 0)}</Text>
+        </View>
+        <View style={styles.receiptRow}>
+          <Text style={styles.receiptLabel}>Service</Text>
+          <Text style={styles.receiptValue}>{formatMoney(lastOrder.serviceCharge ?? 0)}</Text>
+        </View>
+        {(lastOrder.bfpCharge ?? 0) > 0 ? (
+          <View style={styles.receiptRow}>
+            <Text style={styles.receiptLabel}>BFP</Text>
+            <Text style={styles.receiptValue}>{formatMoney(lastOrder.bfpCharge ?? 0)}</Text>
+          </View>
+        ) : null}
+        <View style={styles.receiptRow}>
+          <Text style={styles.receiptTotal}>Total</Text>
+          <Text style={styles.receiptTotal}>{formatMoney(lastOrder.total)}</Text>
+        </View>
+      </Animated.View>
 
-        <Animated.View entering={FadeIn.delay(120).reduceMotion(ReduceMotion.Never)}>
-          <Text style={styles.title}>Order Placed!</Text>
-        </Animated.View>
-        <Animated.View entering={FadeIn.delay(200).reduceMotion(ReduceMotion.Never)}>
-          <Text style={styles.subtitle}>
-            Order #{orderId} · {formatMoney(total)} · {payment} ({paymentStatus})
-          </Text>
-        </Animated.View>
-
-        <Animated.View
-          entering={FadeInDown.delay(240).reduceMotion(ReduceMotion.Never)}
-          style={styles.receipt}
-        >
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Order ID</Text>
-            <Text style={styles.receiptValue}>{orderId}</Text>
-          </View>
-          {lastOrder.transactionId ? (
-            <View style={styles.receiptRow}>
-              <Text style={styles.receiptLabel}>Transaction</Text>
-              <Text style={styles.receiptValue}>{lastOrder.transactionId}</Text>
-            </View>
-          ) : null}
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Payment method</Text>
-            <Text style={styles.receiptValue}>{payment}</Text>
-          </View>
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Date</Text>
-            <Text style={styles.receiptValue}>{new Date(lastOrder.createdAt).toLocaleString()}</Text>
-          </View>
-          {lastOrder.storeName ? (
-            <View style={styles.receiptRow}>
-              <Text style={styles.receiptLabel}>Store</Text>
-              <Text style={styles.receiptValue}>{lastOrder.storeName}</Text>
-            </View>
-          ) : null}
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>
-              {lastOrder.deliveryType === 'pickup' ? 'Pickup' : 'Deliver to'}
-            </Text>
-            <Text style={[styles.receiptValue, { flex: 1, textAlign: 'right' }]}>
-              {lastOrder.addressLine || lastOrder.storeAddress || '—'}
-            </Text>
-          </View>
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Products</Text>
-            <Text style={styles.receiptValue}>
-              {formatMoney(lastOrder.productSubtotal ?? total)}
-            </Text>
-          </View>
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Delivery</Text>
-            <Text style={styles.receiptValue}>{formatMoney(lastOrder.deliveryCharge ?? 0)}</Text>
-          </View>
-          <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>Service</Text>
-            <Text style={styles.receiptValue}>{formatMoney(lastOrder.serviceCharge ?? 0)}</Text>
-          </View>
-          {(lastOrder.bfpCharge ?? 0) > 0 ? (
-            <View style={styles.receiptRow}>
-              <Text style={styles.receiptLabel}>BFP</Text>
-              <Text style={styles.receiptValue}>{formatMoney(lastOrder.bfpCharge ?? 0)}</Text>
-            </View>
-          ) : null}
-          {(lastOrder.discount ?? 0) > 0 ? (
-            <View style={styles.receiptRow}>
-              <Text style={styles.receiptLabel}>Discount</Text>
-              <Text style={styles.receiptValue}>-{formatMoney(lastOrder.discount ?? 0)}</Text>
-            </View>
-          ) : null}
-          <View style={[styles.receiptRow, styles.receiptTotalRow]}>
-            <Text style={styles.receiptTotal}>Total</Text>
-            <Text style={styles.receiptTotal}>{formatMoney(total)}</Text>
-          </View>
-        </Animated.View>
-
-        <Animated.View
-          entering={FadeInDown.delay(280).reduceMotion(ReduceMotion.Never)}
-          style={styles.actions}
-        >
-          <PrimaryButton
-            label="Track Order"
-            onPress={() => router.replace(`/track-order?orderId=${encodeURIComponent(orderId)}`)}
-          />
-          <PrimaryButton
-            label="View receipt"
-            variant="outline"
-            onPress={() =>
-              router.replace(`/receipt?orderId=${encodeURIComponent(orderId)}`)
-            }
-            style={{ marginTop: 12 }}
-          />
-          <PrimaryButton
-            label="Back to Home"
-            variant="outline"
-            onPress={() => router.replace('/')}
-            style={{ marginTop: 12 }}
-          />
-        </Animated.View>
-      </ScrollView>
+      <Animated.View entering={FadeInDown.delay(280)} style={styles.actions}>
+        <PrimaryButton
+          label="Track Order"
+          onPress={() =>
+            router.replace(`/track-order?orderNumber=${encodeURIComponent(lastOrder.id)}`)
+          }
+        />
+        {(lastOrder.relatedOrderIds ?? [])
+          .filter((id) => id !== lastOrder.id)
+          .map((id) => (
+            <PrimaryButton
+              key={id}
+              label={`Track ${id}`}
+              variant="outline"
+              onPress={() => router.push(`/track-order?orderNumber=${encodeURIComponent(id)}`)}
+              style={{ marginTop: 12 }}
+            />
+          ))}
+        <PrimaryButton
+          label="View receipt"
+          variant="outline"
+          onPress={() =>
+            router.push(`/receipt?orderId=${encodeURIComponent(lastOrder.id)}`)
+          }
+          style={{ marginTop: 12 }}
+        />
+        <PrimaryButton
+          label="Back to Home"
+          variant="outline"
+          onPress={() => router.replace('/')}
+          style={{ marginTop: 12 }}
+        />
+      </Animated.View>
     </View>
   );
 }
@@ -188,13 +157,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: '#E6EDF3',
-  },
-  content: {
-    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xxl,
-    paddingBottom: 24,
   },
   iconWrap: {
     width: 120,
@@ -214,7 +179,7 @@ const styles = StyleSheet.create({
   receipt: {
     width: '100%',
     marginTop: spacing.lg,
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: 'rgba(255,255,255,0.7)',
     borderRadius: radii.xl,
     padding: spacing.lg,
     gap: 8,
@@ -222,13 +187,6 @@ const styles = StyleSheet.create({
   receiptRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
-  },
-  receiptTotalRow: {
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
   receiptLabel: {
     color: colors.textSecondary,
@@ -264,7 +222,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
-    paddingHorizontal: 8,
   },
   actions: {
     width: '100%',

@@ -11,7 +11,7 @@ import { colors, spacing } from '@/theme';
 
 export default function AccountSettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { user, isAuthenticated } = useApp();
+  const { user, isAuthenticated, signOut } = useApp();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,7 +25,13 @@ export default function AccountSettingsScreen() {
         <ScreenHeader title="Account settings" />
         <View style={styles.content}>
           <Text style={styles.meta}>Sign in to manage your password.</Text>
-          <PrimaryButton label="Sign in" onPress={() => router.push('/auth?returnTo=Profile')} />
+          {/* Auth screens live on AuthNavigator only; signOut remounts that tree. */}
+          <PrimaryButton
+            label="Sign in"
+            onPress={() => {
+              void signOut();
+            }}
+          />
         </View>
       </View>
     );

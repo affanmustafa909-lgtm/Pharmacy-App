@@ -36,6 +36,19 @@ export function ProductCard({ product, width = 270 }: Props) {
   const addStyle = useAnimatedStyle(() => ({
     transform: [{ scale: addScale.value }],
   }));
+  const [useFallback, setUseFallback] = React.useState(false);
+  const [imageFailed, setImageFailed] = React.useState(false);
+  React.useEffect(() => {
+    setUseFallback(false);
+    setImageFailed(false);
+  }, [product.id, product.image, product.imageFallback]);
+
+  const imageSource =
+    useFallback && product.imageFallback
+      ? product.imageFallback
+      : !imageFailed
+        ? product.image
+        : undefined;
 
   return (
     <Pressable
@@ -46,8 +59,21 @@ export function ProductCard({ product, width = 270 }: Props) {
         { width, backgroundColor: TONE_MAP[product.cardTone] },
       ]}
     >
-      {/* Picture fills the whole card */}
-      {product.image ? <Image source={product.image} style={styles.image} resizeMode="cover" /> : null}
+      {/* Picture fills the whole card — same imageFallback cascade as ProductVisual */}
+      {imageSource ? (
+        <Image
+          source={imageSource}
+          style={styles.image}
+          resizeMode="cover"
+          onError={() => {
+            if (!useFallback && product.imageFallback) {
+              setUseFallback(true);
+              return;
+            }
+            setImageFailed(true);
+          }}
+        />
+      ) : null}
 
       <LinearGradient
         colors={['transparent', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.92)']}
@@ -57,7 +83,9 @@ export function ProductCard({ product, width = 270 }: Props) {
 
       <Pressable
         onPress={() => {
-          void toggleFavorite(product.id).catch(() => undefined);
+          void toggleFavorite(product.id).catch(() => {
+            // Keep the optimistic heart flip reversible via AppContext; ignore UI noise.
+          });
         }}
         style={[styles.heart, shadows.soft]}
         hitSlop={8}
