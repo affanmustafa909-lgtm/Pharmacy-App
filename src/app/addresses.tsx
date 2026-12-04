@@ -1,8 +1,9 @@
-﻿import Ionicons from 'react-native-vector-icons/Ionicons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Image,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -13,76 +14,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import WebView from 'react-native-webview';
-
-const CompatibleWebView = WebView as unknown as React.ComponentClass<any>;
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
 import { isAddressComplete, missingAddressFields } from '@/lib/addressComplete';
-import { isWithinPakistan } from '@/lib/pakistanBoundary';
 import type { RootStackParamList } from '@/navigation/types';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { Address } from '@/types';
 
-const OPEN_STREET_MAP_HTML = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-  <style>
-    html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; }
-    body { overflow: hidden; }
-    .center-pin {
-      position: absolute; z-index: 1000;
-      left: 50%; top: 50%;
-      width: 26px; height: 26px;
-      margin-left: -13px; margin-top: -26px;
-      pointer-events: none;
-      background: #dc2626;
-      border: 3px solid white;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      box-shadow: 0 2px 6px rgba(0,0,0,.4);
-    }
-    .leaflet-control-attribution { font-size: 9px !important; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <div class="center-pin"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const map = L.map('map', { zoomControl: true }).setView([30.3753, 69.3451], 5);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
-
-    function sendCenter() {
-      const center = map.getCenter();
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          lat: center.lat,
-          lng: center.lng
-        }));
-      }
-    }
-
-    map.on('moveend', sendCenter);
-
-    window.setMapCenter = function(lat, lng, zoom) {
-      map.setView([lat, lng], zoom || 16, { animate: false });
-    };
-
-    setTimeout(() => map.invalidateSize(), 300);
-  </script>
-</body>
-</html>
-`;
+type CountryCode = 'US' | 'PK';
 
 type FormState = {
   label: string;
@@ -92,41 +33,13 @@ type FormState = {
   street: string;
   area: string;
   city: string;
-  state: string;
   landmark: string;
   deliveryInstructions: string;
   lat: number | null;
   lng: number | null;
-  country: string;
+  country: CountryCode;
   locationConfirmed: boolean;
 };
-
-const PAKISTAN_REGIONS = [
-  'Punjab',
-  'Sindh',
-  'Khyber Pakhtunkhwa',
-  'Balochistan',
-  'Islamabad Capital Territory',
-  'Gilgit-Baltistan',
-  'Azad Jammu & Kashmir',
-] as const;
-
-function isPakistanCountry(country: string) {
-  return ['pk', 'pak', 'pakistan'].includes(country.trim().toLowerCase());
-}
-
-function normalizePakistanRegion(value: string) {
-  const normalized = value.trim().toLowerCase();
-  return PAKISTAN_REGIONS.find((region) => region.toLowerCase() === normalized) ?? null;
-}
-
-function phoneDigitsOk(phone: string) {
-  let digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('0092')) digits = digits.slice(4);
-  else if (digits.startsWith('92')) digits = digits.slice(2);
-  if (/^3\d{9}$/.test(digits)) digits = `0${digits}`;
-  return /^03\d{9}$/.test(digits);
-}
 
 const emptyForm = (name = '', phone = ''): FormState => ({
   label: 'Home',
@@ -136,19 +49,21 @@ const emptyForm = (name = '', phone = ''): FormState => ({
   street: '',
   area: '',
   city: '',
-  state: '',
   landmark: '',
   deliveryInstructions: '',
   lat: null,
   lng: null,
-  country: 'Pakistan',
+  country: 'PK',
   locationConfirmed: false,
 });
 
-function formFromAddress(item: Address, fallbackName = '', fallbackPhone = ''): FormState {
-  const country = item.country ?? '';
-  const isPakistan = isPakistanCountry(country);
+function phoneDigitsOk(phone: string, country: CountryCode) {
+  const digits = phone.replace(/\D/g, '');
+  if (country === 'PK') return digits.length >= 10 && digits.length <= 12;
+  return digits.length >= 10 && digits.length <= 15;
+}
 
+function formFromAddress(item: Address, fallbackName = '', fallbackPhone = ''): FormState {
   return {
     label: item.label || 'Home',
     recipientName: item.recipientName || fallbackName,
@@ -157,15 +72,15 @@ function formFromAddress(item: Address, fallbackName = '', fallbackPhone = ''): 
     street: item.street || '',
     area: item.area || '',
     city: item.city || '',
-    state: item.state ?? '',
     landmark: item.landmark ?? '',
     deliveryInstructions: item.deliveryInstructions ?? '',
     lat: item.lat ?? null,
     lng: item.lng ?? null,
-    country,
-    locationConfirmed: isPakistan && item.lat != null && item.lng != null,
+    country: item.phone?.startsWith('+92') ? 'PK' : 'US',
+    locationConfirmed: item.lat != null && item.lng != null,
   };
 }
+
 export default function AddressesScreen() {
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<RootStackParamList, 'Addresses'>>();
@@ -187,7 +102,6 @@ export default function AddressesScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [locationNote, setLocationNote] = useState('');
-  const mapRef = useRef<any>(null);
 
   const openComplete = useCallback(
     (item: Address) => {
@@ -235,45 +149,19 @@ export default function AddressesScreen() {
     }, [refreshAddresses, completeId, openComplete, setSelectedAddressId]),
   );
 
+  const staticMap = useMemo(() => {
+    if (form.lat == null || form.lng == null) return null;
+    return `https://staticmap.openstreetmap.de/staticmap.php?center=${form.lat},${form.lng}&zoom=15&size=600x280&markers=${form.lat},${form.lng},red-pushpin`;
+  }, [form.lat, form.lng]);
+
   const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({
       ...prev,
       [key]: value,
-      ...(key === 'houseNo' || key === 'street' || key === 'area' || key === 'city' || key === 'state'
-        ? { lat: null, lng: null, locationConfirmed: false }
-        : key === 'lat' || key === 'lng'
-          ? { locationConfirmed: false }
-          : null),
+      ...(key === 'lat' || key === 'lng' || key === 'street' || key === 'area' || key === 'city'
+        ? { locationConfirmed: false }
+        : null),
     }));
-  };
-
-  const handleMapMessage = (event: { nativeEvent: { data: string } }) => {
-    try {
-      const point = JSON.parse(event.nativeEvent.data) as { lat?: unknown; lng?: unknown };
-
-      if (typeof point.lat !== 'number' || typeof point.lng !== 'number') return;
-
-      if (!isWithinPakistan(point.lat, point.lng)) {
-        setLocationNote('This pin is outside Pakistan. Move the map back inside Pakistan.');
-
-        if (form.lat != null && form.lng != null) {
-          mapRef.current?.injectJavaScript(
-            'window.setMapCenter(' + form.lat + ',' + form.lng + ',16); true;',
-          );
-        }
-        return;
-      }
-
-      setForm((prev) => ({
-        ...prev,
-        lat: point.lat as number,
-        lng: point.lng as number,
-        locationConfirmed: false,
-      }));
-      setLocationNote('Pin updated. Check the map position and confirm your written address.');
-    } catch {
-      setLocationNote('Could not read the selected map location. Please move the map again.');
-    }
   };
 
   const openAdd = () => {
@@ -343,18 +231,10 @@ export default function AddressesScreen() {
         (pos: { coords: { latitude: number; longitude: number } }) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
-
-          if (!isWithinPakistan(lat, lng)) {
-            setLocationNote('Your GPS location is outside Pakistan. Please select a location inside Pakistan.');
-            return;
-          }
-
-          // GPS sets only the pin; it does not auto-fill address text.
+          // Only set the pin from GPS — never auto-fill address text from map reverse-geocode
+          // (Nominatim was injecting local-script city/country the user never typed).
           setForm((prev) => ({ ...prev, lat, lng, locationConfirmed: false }));
-          mapRef.current?.injectJavaScript(
-            'window.setMapCenter(' + lat + ',' + lng + ',16); true;',
-          );
-          setLocationNote('Pin placed from current location. Move the map if needed, then confirm your address.');
+          setLocationNote('Pin placed from current location. Enter / confirm the written address below.');
         },
         () => setLocationNote('Could not read GPS. Enter the address manually and confirm it.'),
         { enableHighAccuracy: true, timeout: 10000 },
@@ -377,24 +257,16 @@ export default function AddressesScreen() {
       setError('Fill recipient name, phone, house/flat, street, area, and city.');
       return;
     }
-    if (!isPakistanCountry(form.country)) {
-      setError('This saved address is outside Pakistan. Convert it to a Pakistani address before saving.');
-      return;
-    }
-    if (!normalizePakistanRegion(form.state)) {
-      setError('Select a valid Pakistani province or region.');
-      return;
-    }
-    if (!phoneDigitsOk(form.phone)) {
-      setError('Enter a valid Pakistani mobile number, e.g. 03001234567 or +923001234567.');
+    if (!phoneDigitsOk(form.phone, form.country)) {
+      setError(
+        form.country === 'PK'
+          ? 'Enter a valid Pakistan phone number (10–12 digits).'
+          : 'Enter a valid phone number (10–15 digits).',
+      );
       return;
     }
     if (form.lat == null || form.lng == null) {
-      setError('Set a map pin using GPS or the map, then confirm it.');
-      return;
-    }
-    if (!isWithinPakistan(form.lat, form.lng)) {
-      setError('The selected map pin is outside Pakistan. Move it inside Pakistan before saving.');
+      setError('Set a map pin with current location or the N/S/E/W controls, then confirm it.');
       return;
     }
     if (!form.locationConfirmed) {
@@ -411,8 +283,6 @@ export default function AddressesScreen() {
       street: form.street.trim(),
       area: form.area.trim(),
       city: form.city.trim(),
-      state: normalizePakistanRegion(form.state)!,
-      country: 'Pakistan',
       landmark: form.landmark.trim(),
       deliveryInstructions: form.deliveryInstructions.trim(),
       lat: form.lat,
@@ -467,17 +337,17 @@ export default function AddressesScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.cardTitle}>
                           {item.label}
-                          {item.isDefault ? ' Â· Default' : ''}
-                          {!complete ? ' Â· Incomplete' : ''}
+                          {item.isDefault ? ' · Default' : ''}
+                          {!complete ? ' · Incomplete' : ''}
                         </Text>
                         <Text style={styles.cardMeta}>
-                          {item.recipientName ? `${item.recipientName} Â· ` : ''}
+                          {item.recipientName ? `${item.recipientName} · ` : ''}
                           {item.phone || ''}
                         </Text>
                         <Text style={styles.cardMeta}>{item.line}</Text>
                         {!complete ? (
                           <Text style={styles.warnMeta}>
-                            Missing {missingAddressFields(item).join(', ')} â€” tap to complete
+                            Missing {missingAddressFields(item).join(', ')} — tap to complete
                           </Text>
                         ) : null}
                       </View>
@@ -544,98 +414,64 @@ export default function AddressesScreen() {
                 setError('');
               }}
             >
-              <Text style={styles.editLink}>â† Back to saved addresses</Text>
+              <Text style={styles.editLink}>← Back to saved addresses</Text>
             </Pressable>
 
-            <Text style={styles.section}>Delivery country</Text>
-            {isPakistanCountry(form.country) ? (
-              <View style={styles.countryRow}>
-                <Text style={styles.countryText}>Pakistan</Text>
-              </View>
-            ) : (
-              <View style={styles.field}>
-                <Text style={styles.hint}>
-                  This saved address is recorded as: {form.country || 'Unknown country'}. Its original details are preserved until you convert it.
-                </Text>
+            <Text style={styles.section}>Phone country</Text>
+            <View style={styles.countryRow}>
+              {(['US', 'PK'] as CountryCode[]).map((code) => (
                 <Pressable
-                  style={[styles.countryChip, styles.countryOn]}
-                  onPress={() => {
-                    setForm((prev) => ({
-                      ...prev,
-                      country: 'Pakistan',
-                      state: '',
-                      lat: null,
-                      lng: null,
-                      locationConfirmed: false,
-                    }));
-                    setLocationNote('Address converted to Pakistan. Select a region and place a new pin inside Pakistan.');
-                    setError('');
-                  }}
+                  key={code}
+                  onPress={() => setField('country', code)}
+                  style={[styles.countryChip, form.country === code && styles.countryOn]}
                 >
-                  <Text style={styles.countryText}>Convert to Pakistan</Text>
+                  <Text style={styles.countryText}>{code === 'US' ? 'United States' : 'Pakistan'}</Text>
                 </Pressable>
-              </View>
-            )}
+              ))}
+            </View>
 
-            {isPakistanCountry(form.country) ? (
-              <>
-                <Text style={styles.section}>Province / region</Text>
-                <View style={styles.countryRow}>
-                  {PAKISTAN_REGIONS.map((region) => (
-                    <Pressable
-                      key={region}
-                      onPress={() => setField('state', region)}
-                      style={[styles.countryChip, form.state === region && styles.countryOn]}
-                    >
-                      <Text style={styles.countryText}>{region}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </>
-            ) : null}
             <PrimaryButton label="Use Current Location" onPress={() => void useCurrentLocation()} style={styles.locationBtn} />
             <PrimaryButton
-              label="Open map and place pin manually"
+              label="Place map pin manually"
               variant="outline"
               onPress={() => {
-                const seed = { lat: 30.3753, lng: 69.3451 };
+                const seed =
+                  form.country === 'PK'
+                    ? { lat: 24.8607, lng: 67.0011 }
+                    : { lat: 40.758, lng: -73.9855 };
                 setForm((prev) => ({
                   ...prev,
                   lat: prev.lat ?? seed.lat,
                   lng: prev.lng ?? seed.lng,
                   locationConfirmed: false,
                 }));
-                setLocationNote('Move the map until the center pin is on your delivery address.');
+                setLocationNote('Pin placed. Nudge it to your building, fill the address, then confirm.');
               }}
             />
             {locationNote ? <Text style={styles.hint}>{locationNote}</Text> : null}
             {form.lat == null || form.lng == null ? (
               <Text style={styles.hint}>
-                Allow location or open the map to place a pin inside Pakistan.
+                Allow location, or place a map pin manually, then confirm the written address.
               </Text>
             ) : null}
-            {form.lat != null && form.lng != null ? (
+            {staticMap ? (
               <View style={styles.mapWrap}>
-                <CompatibleWebView
-                  ref={mapRef}
-                  source={{ html: OPEN_STREET_MAP_HTML }}
-                  style={styles.mapWebView}
-                  javaScriptEnabled
-                  domStorageEnabled
-                  originWhitelist={['*']}
-                  scrollEnabled={false}
-                  onMessage={handleMapMessage}
-                  onLoadEnd={() => {
-                    if (form.lat != null && form.lng != null) {
-                      mapRef.current?.injectJavaScript(
-                        'window.setMapCenter(' + form.lat + ',' + form.lng + ',16); true;',
-                      );
-                    }
-                  }}
-                />
-                <Text style={styles.mapHint}>
-                  Move the map. The center pin marks your delivery location.
-                </Text>
+                <Image source={{ uri: staticMap }} style={styles.mapImage} resizeMode="cover" />
+                <Text style={styles.mapHint}>Adjust pin</Text>
+                <View style={styles.nudgeRow}>
+                  <Pressable style={styles.nudge} onPress={() => setField('lat', (form.lat ?? 0) + 0.001)}>
+                    <Text style={styles.nudgeText}>N</Text>
+                  </Pressable>
+                  <Pressable style={styles.nudge} onPress={() => setField('lat', (form.lat ?? 0) - 0.001)}>
+                    <Text style={styles.nudgeText}>S</Text>
+                  </Pressable>
+                  <Pressable style={styles.nudge} onPress={() => setField('lng', (form.lng ?? 0) - 0.001)}>
+                    <Text style={styles.nudgeText}>W</Text>
+                  </Pressable>
+                  <Pressable style={styles.nudge} onPress={() => setField('lng', (form.lng ?? 0) + 0.001)}>
+                    <Text style={styles.nudgeText}>E</Text>
+                  </Pressable>
+                </View>
               </View>
             ) : null}
 
@@ -643,7 +479,7 @@ export default function AddressesScreen() {
               [
                 ['label', 'Label', 'Home'],
                 ['recipientName', 'Recipient name', 'Full name'],
-                ['phone', 'Phone', '+92 300 1234567'],
+                ['phone', 'Phone', form.country === 'PK' ? '+92 ...' : '+1 ...'],
                 ['houseNo', 'House / flat number', 'Apt 4B'],
                 ['street', 'Street', 'Street name'],
                 ['area', 'Area', 'Neighborhood'],
@@ -740,8 +576,18 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingBottom: 10,
   },
-  mapWebView: { width: '100%', height: 260, backgroundColor: colors.backgroundAlt },
+  mapImage: { width: '100%', height: 160 },
   mapHint: { marginTop: 8, marginHorizontal: 12, fontWeight: '600', color: colors.text },
+  nudgeRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, marginTop: 8 },
+  nudge: {
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.backgroundAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nudgeText: { fontWeight: '700', color: colors.text },
   countryRow: { flexDirection: 'row', gap: 8 },
   countryChip: {
     flex: 1,
@@ -766,4 +612,3 @@ const styles = StyleSheet.create({
   },
   confirmOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
 });
-

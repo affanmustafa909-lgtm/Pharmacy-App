@@ -23,14 +23,36 @@ import { CircleButton } from '@/components/CircleButton';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import {
+  analyzeMedicineScan,
   identifyMedicinePhoto,
+  identifyMedicineScan,
+  lookupProductByCode,
   matchMedicinePhoto,
   submitPrescription,
 } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { loadPendingPhoto, savePendingPhoto, type PendingPhoto } from '@/lib/session';
-import type { CatalogPhotoMatch, DetectedMedicine } from '@/types';
+import type { AlternativeMedicine, CatalogPhotoMatch, DetectedMedicine } from '@/types';
 import { colors, radii, shadows, spacing } from '@/theme';
+
+function altToMatch(item: AlternativeMedicine, score = 0.7): CatalogPhotoMatch {
+  return {
+    productId: item.id,
+    storeId: item.storeId,
+    storeName: item.storeName || '',
+    sku: item.sku,
+    name: item.name,
+    genericName: item.genericName,
+    strength: item.strength,
+    form: '',
+    packSize: item.unitLabel,
+    price: item.price,
+    stock: item.stock,
+    inStock: item.inStock,
+    rxRequired: item.rxRequired,
+    score,
+  };
+}
 
 type Phase =
   | 'permission'
@@ -105,6 +127,12 @@ export default function ScanScreen() {
   const [error, setError] = useState('');
   const [doneNumber, setDoneNumber] = useState('');
   const [sendStoreId, setSendStoreId] = useState(selectedStoreId || '');
+  const [exactAlternatives, setExactAlternatives] = useState<AlternativeMedicine[]>([]);
+  const [relatedAlternatives, setRelatedAlternatives] = useState<AlternativeMedicine[]>([]);
+  const [formulaLabel, setFormulaLabel] = useState('');
+  const [safetyNote, setSafetyNote] = useState('');
+  const [altMessage, setAltMessage] = useState('');
+  const [barcodeInput, setBarcodeInput] = useState('');
 
   const refreshPermission = useCallback(() => {
     const status = Camera.getCameraPermissionStatus();
@@ -204,6 +232,25 @@ export default function ScanScreen() {
     }
   };
 
+  const runBarcodeLookup = async () => {
+    const code = barcodeInput.trim();
+    if (!code) {
+      setError('Enter or scan a barcode / QR / SKU');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const product = await lookupProductByCode(code, sendStoreId || selectedStoreId || undefined);
+      if (product.storeId) setSelectedStoreId(product.storeId);
+      router.push(`/product/${product.id}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No medicine matched this code');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pickFromGallery = async () => {
     const result = await launchImageLibrary({
       mediaType: 'photo',
@@ -229,7 +276,53 @@ export default function ScanScreen() {
     setUnclear(false);
     setDoneNumber('');
     setUploadProgress(0);
+    setExactAlternatives([]);
+    setRelatedAlternatives([]);
+    setFormulaLabel('');
+    setSafetyNote('');
+    setAltMessage('');
     setPhase(permission === 'granted' ? 'aim' : 'permission');
+  };
+
+  const applyAlternativesResult = (result: {
+    identified: {
+      product: AlternativeMedicine;
+      formulaVerified: boolean;
+      formula: string;
+      strength: string;
+      dosageForm: string;
+    } | null;
+    exactAlternatives: AlternativeMedicine[];
+    relatedAlternatives: AlternativeMedicine[];
+    message: string;
+    safetyNote: string;
+    formulaVerified: boolean;
+  }) => {
+    setExactAlternatives(result.exactAlternatives || []);
+    setRelatedAlternatives(result.relatedAlternatives || []);
+    setSafetyNote(result.safetyNote || '');
+    setAltMessage(result.message || '');
+    setFormulaLabel(result.identified?.formula || '');
+    if (result.identified?.product) {
+      const primary = altToMatch(result.identified.product, 1);
+      setMatches([primary]);
+      setSelectedMatch(primary);
+      setUnmatched(false);
+      if (!name.trim()) setName(result.identified.product.name);
+      if (!strength.trim() && result.identified.strength) setStrength(result.identified.strength);
+      if (!form.trim() && result.identified.dosageForm) setForm(result.identified.dosageForm);
+      if (!packSize.trim() && result.identified.product.unitLabel) {
+        setPackSize(result.identified.product.unitLabel);
+      }
+      setDetected({
+        name: result.identified.product.name,
+        strength: result.identified.strength,
+        form: result.identified.dosageForm,
+        packSize: result.identified.product.unitLabel,
+        unclear: !result.formulaVerified,
+        confidence: result.formulaVerified ? 0.85 : 0.4,
+      });
+    }
   };
 
   const ensureAuth = async (nextPhase: Phase) => {
@@ -253,15 +346,59 @@ export default function ScanScreen() {
   };
 
   const runIdentify = async () => {
-    if (!(await ensureAuth('confirm'))) return;
     setBusy(true);
     setError('');
+    const storeId = sendStoreId || selectedStoreId || undefined;
     try {
+      // Packaging path: OCR image → same-formula alternatives (portal parity).
+      if (uploadType === 'medicine_packaging' && capturedUri) {
+        try {
+          const analyzed = await analyzeMedicineScan({
+            imageUri: capturedUri,
+            fileName,
+            mimeType,
+            storeId,
+          });
+          if (analyzed.ocr?.medicineHint && !name.trim()) setName(analyzed.ocr.medicineHint);
+          applyAlternativesResult(analyzed);
+          if (analyzed.identified?.product) {
+            setPhase('results');
+            return;
+          }
+          setUnclear(true);
+          setPhase('confirm');
+          return;
+        } catch (ocrErr: unknown) {
+          // OCR may fail on blurry photos — fall through to typed/manual identify.
+          setError(ocrErr instanceof Error ? ocrErr.message : 'OCR could not read this photo.');
+        }
+      }
+
+      if (!(await ensureAuth('confirm'))) return;
+
       const hint = [name, strength, form, packSize].filter(Boolean).join(' ');
+      // Same-formula identify from typed / hint text (works without image OCR).
+      if (hint.trim()) {
+        try {
+          const altResult = await identifyMedicineScan({
+            query: name || hint,
+            scannedText: hint,
+            storeId,
+          });
+          applyAlternativesResult(altResult);
+          if (altResult.identified?.product) {
+            setPhase(uploadType === 'medicine_packaging' ? 'results' : 'confirm');
+            if (uploadType === 'medicine_packaging') return;
+          }
+        } catch {
+          // Fall through to prescription fuzzy match.
+        }
+      }
+
       const result = await identifyMedicinePhoto({
         hintName: name || hint,
         scannedText: hint,
-        storeId: sendStoreId || selectedStoreId || undefined,
+        storeId,
       });
       setDetected(result.detected);
       if (result.detected.name && !name) setName(result.detected.name);
@@ -299,17 +436,38 @@ export default function ScanScreen() {
         confidence: 0.8,
       };
       setDetected(detectedPayload);
-      setUploadProgress(55);
+      setUploadProgress(40);
+      const storeId = sendStoreId || selectedStoreId || undefined;
+
+      let altExact: AlternativeMedicine[] = [];
+      let altRelated: AlternativeMedicine[] = [];
+      // Always fetch same-formula alternatives alongside catalog fuzzy match.
+      try {
+        const altResult = await identifyMedicineScan({
+          query: name.trim(),
+          scannedText: [name, strength, form, packSize].filter(Boolean).join('\n'),
+          storeId,
+        });
+        applyAlternativesResult(altResult);
+        altExact = altResult.exactAlternatives || [];
+        altRelated = altResult.relatedAlternatives || [];
+      } catch {
+        // Alternatives are additive; catalog match can still succeed.
+      }
+
+      setUploadProgress(70);
       const result = await matchMedicinePhoto({
-        storeId: sendStoreId || selectedStoreId || undefined,
+        storeId,
         detected: detectedPayload,
       });
       setUploadProgress(100);
-      setMatches(result.matches);
+      if (result.matches.length) {
+        setMatches(result.matches);
+        setSelectedMatch(result.primary);
+      }
       setMultiple(result.multiple);
-      setUnmatched(result.unmatched);
+      setUnmatched(result.unmatched && altExact.length === 0 && altRelated.length === 0);
       setOtherStores(result.otherStores);
-      setSelectedMatch(result.primary);
       setUnclear(Boolean(result.detected.unclear));
       setPhase('results');
     } catch (err: unknown) {
@@ -452,6 +610,20 @@ export default function ScanScreen() {
               <Text style={styles.statusLight}>
                 Align the medicine packaging or prescription, then capture
               </Text>
+              <View style={styles.barcodeBox}>
+                <TextInput
+                  style={styles.barcodeInput}
+                  value={barcodeInput}
+                  onChangeText={setBarcodeInput}
+                  placeholder="Or type barcode / QR / SKU"
+                  placeholderTextColor="rgba(255,255,255,0.55)"
+                  onSubmitEditing={() => void runBarcodeLookup()}
+                  returnKeyType="search"
+                />
+                <Pressable style={styles.barcodeBtn} onPress={() => void runBarcodeLookup()} disabled={busy}>
+                  <Text style={styles.barcodeBtnText}>{busy ? '…' : 'Lookup'}</Text>
+                </Pressable>
+              </View>
               {error ? <Text style={styles.errorLight}>{error}</Text> : null}
             </View>
             <View style={[styles.controls, { paddingBottom: Math.max(insets.bottom, 20) }]}>
@@ -513,7 +685,9 @@ export default function ScanScreen() {
                   onPress={() => setUploadType('medicine_packaging')}
                 >
                   <Text style={styles.choiceTitle}>Medicine packaging</Text>
-                  <Text style={styles.meta}>Match against catalog stock, then buy or ask a pharmacist.</Text>
+                  <Text style={styles.meta}>
+                    OCR the label, then show same-formula / alternative medicines from catalog.
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.choice, uploadType === 'prescription' && styles.choiceOn]}
@@ -523,7 +697,15 @@ export default function ScanScreen() {
                   <Text style={styles.meta}>Requires pharmacist verification before purchase.</Text>
                 </Pressable>
                 <PrimaryButton
-                  label={busy ? 'Working…' : 'Continue'}
+                  label={
+                    busy
+                      ? uploadType === 'medicine_packaging'
+                        ? 'Finding alternatives…'
+                        : 'Working…'
+                      : uploadType === 'medicine_packaging'
+                        ? 'Scan & find alternatives'
+                        : 'Continue'
+                  }
                   loading={busy}
                   onPress={() => void runIdentify()}
                   style={{ marginTop: 16 }}
@@ -639,6 +821,40 @@ export default function ScanScreen() {
                   </>
                 ) : null}
                 {error ? <Text style={styles.error}>{error}</Text> : null}
+
+                {formulaLabel || exactAlternatives.length || relatedAlternatives.length ? (
+                  <>
+                    <Text style={styles.section}>
+                      Same formula / Alternatives{formulaLabel ? ` · ${formulaLabel}` : ''}
+                    </Text>
+                    {altMessage ? <Text style={styles.meta}>{altMessage}</Text> : null}
+                    {safetyNote ? <Text style={styles.safety}>{safetyNote}</Text> : null}
+                    {[...exactAlternatives, ...relatedAlternatives].length === 0 ? (
+                      <Text style={styles.meta}>No other same-ingredient medicines found at this pharmacy.</Text>
+                    ) : (
+                      [...exactAlternatives, ...relatedAlternatives].map((item) => (
+                        <Pressable
+                          key={item.id}
+                          style={[styles.matchCard, shadows.soft]}
+                          onPress={() => {
+                            if (item.storeId) setSelectedStoreId(item.storeId);
+                            router.push(`/product/${item.id}`);
+                          }}
+                        >
+                          <Text style={styles.choiceTitle}>{item.name}</Text>
+                          <Text style={styles.meta}>
+                            {[item.matchLabel, item.strength, item.unitLabel, item.brand].filter(Boolean).join(' · ')}
+                          </Text>
+                          <Text style={styles.price}>
+                            {formatMoney(item.price)} · {item.inStock ? `${item.stock} in stock` : 'Out of stock'}
+                          </Text>
+                          <Text style={styles.altAction}>View medicine</Text>
+                        </Pressable>
+                      ))
+                    )}
+                  </>
+                ) : null}
+
                 {selectedMatch?.inStock && !(uploadType === 'prescription' || selectedMatch.rxRequired) ? (
                   <PrimaryButton
                     label="Add to cart"
@@ -833,5 +1049,34 @@ const styles = StyleSheet.create({
   price: { marginTop: 4, fontWeight: '700', color: colors.text },
   warn: { color: colors.danger, fontWeight: '600', fontSize: 13, marginTop: 6 },
   error: { color: colors.danger, fontWeight: '600', marginTop: 8 },
+  safety: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
+  altAction: { marginTop: 6, color: colors.accentDark, fontWeight: '700', fontSize: 13 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  barcodeBox: {
+    marginTop: 14,
+    width: '100%',
+    maxWidth: 340,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  barcodeInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    color: '#fff',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  barcodeBtn: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  barcodeBtnText: { color: '#111', fontWeight: '700' },
 });

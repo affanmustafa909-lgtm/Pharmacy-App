@@ -1,4 +1,4 @@
-module.exports = {
+﻿module.exports = {
   presets: ['module:@react-native/babel-preset'],
   plugins: [
     [
@@ -11,6 +11,6 @@ module.exports = {
         extensions: ['.ios.js', '.android.js', '.js', '.ts', '.tsx', '.json'],
       },
     ],
-    'react-native-reanimated/plugin',
+    'react-native-worklets/plugin',
   ],
 };

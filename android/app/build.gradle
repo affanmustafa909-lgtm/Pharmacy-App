@@ -1,4 +1,3 @@
-
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
@@ -16,7 +15,6 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.hera.pharmacy"
-
     defaultConfig {
         applicationId "com.hera.pharmacy"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -27,12 +25,11 @@ android {
         externalNativeBuild {
             cmake {
                 arguments "-DCMAKE_OBJECT_PATH_MAX=250",
-                          "-DANDROID_STL=c++_shared",
-                          "-DCMAKE_SHARED_LINKER_FLAGS=-lc++_shared"
+                      "-DANDROID_STL=c++_shared",
+                      "-DCMAKE_SHARED_LINKER_FLAGS=-lc++_shared"
             }
         }
     }
-
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -41,12 +38,10 @@ android {
             keyPassword 'android'
         }
     }
-
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
-
         release {
             signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds

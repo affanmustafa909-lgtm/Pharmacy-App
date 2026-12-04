@@ -1,8 +1,16 @@
-import { router } from '@/navigation/router';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+﻿import { useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OrderTimeline } from '@/components/OrderTimeline';
@@ -10,7 +18,14 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TrackingMap } from '@/components/TrackingMap';
 import { useApp } from '@/context/AppContext';
-import { loadOrderByNumber } from '@/lib/api';
+import {
+  loadOrderByNumber,
+  loadOrderTracking,
+  loadOrderMessages,
+  sendOrderMessage,
+  type OrderMessage,
+  type OrderTracking,
+} from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import type { RootStackParamList } from '@/navigation/types';
 import { colors, radii, shadows, spacing } from '@/theme';
@@ -55,9 +70,14 @@ function toOrder(detail: Awaited<ReturnType<typeof loadOrderByNumber>>): Order {
 export default function TrackOrderScreen() {
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<RootStackParamList, 'TrackOrder'>>();
-  const { lastOrder, mobileConfig } = useApp();
+  const { lastOrder } = useApp();
   const orderId = route.params?.orderId || lastOrder?.id || '';
+
   const [order, setOrder] = useState<Order | null>(lastOrder?.id === orderId ? lastOrder : null);
+  const [tracking, setTracking] = useState<OrderTracking | null>(null);
+  const [messages, setMessages] = useState<OrderMessage[]>([]);
+  const [messageText, setMessageText] = useState('');
+  const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(Boolean(orderId));
   const [error, setError] = useState('');
 
@@ -67,12 +87,25 @@ export default function TrackOrderScreen() {
       setError('No order selected.');
       return;
     }
+
     try {
       const detail = await loadOrderByNumber(orderId);
       setOrder(toOrder(detail));
       setError('');
+
+      const [trackingResult, messagesResult] = await Promise.allSettled([
+        loadOrderTracking(orderId),
+        loadOrderMessages(orderId),
+      ]);
+
+      if (trackingResult.status === 'fulfilled') {
+        setTracking(trackingResult.value);
+      }
+      if (messagesResult.status === 'fulfilled') {
+        setMessages(messagesResult.value.messages || []);
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not load tracking');
+      setError(err instanceof Error ? err.message : 'Could not load order');
     } finally {
       setLoading(false);
     }
@@ -80,30 +113,53 @@ export default function TrackOrderScreen() {
 
   useEffect(() => {
     void refresh();
-    const id = setInterval(() => {
-      void refresh();
-    }, 12000);
+    const id = setInterval(() => void refresh(), 12000);
     return () => clearInterval(id);
   }, [refresh]);
 
   const isPickup = order?.deliveryType === 'pickup';
-  const waitingForRider = Boolean(order?.waitingForRider);
-  const riderPhone = order?.riderPhone?.trim() || '';
-  const mapProgress = useSharedValue(
-    order?.status === 'delivered' ? 1 : order?.status === 'out_for_delivery' ? 0.65 : 0.2,
+  const rider = tracking?.rider ?? null;
+  const riderName = rider?.name || order?.riderName || 'Rider';
+  const riderPhone = rider?.phone?.trim() || order?.riderPhone?.trim() || '';
+  const waitingForRider = Boolean(
+    !isPickup && !rider && !order?.riderName,
   );
-
-  useEffect(() => {
-    mapProgress.value =
-      order?.status === 'delivered' ? 1 : order?.status === 'out_for_delivery' ? 0.65 : 0.2;
-  }, [order?.status, mapProgress]);
+  const hasFreshGps = Boolean(
+    rider &&
+    !rider.stale &&
+    typeof rider.latitude === 'number' &&
+    typeof rider.longitude === 'number',
+  );
 
   const callRider = () => {
     if (!riderPhone) {
-      Alert.alert('Rider not assigned', 'Waiting for rider assignment.');
+      Alert.alert('Rider phone unavailable', 'The rider phone number is not available yet.');
       return;
     }
-    void Linking.openURL(`tel:${riderPhone}`);
+    void Linking.openURL(`tel:${riderPhone}`).catch(() => {
+      Alert.alert('Unable to call', 'This device could not open the phone app.');
+    });
+  };
+
+  const submitMessage = async () => {
+    const body = messageText.trim();
+    if (!body || sending) return;
+
+    if (!rider) {
+      Alert.alert('Rider not assigned', 'Chat will be available after a rider is assigned.');
+      return;
+    }
+
+    try {
+      setSending(true);
+      const result = await sendOrderMessage(orderId, body);
+      setMessages((current) => [...current, result.message]);
+      setMessageText('');
+    } catch (err: unknown) {
+      Alert.alert('Message not sent', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -113,19 +169,21 @@ export default function TrackOrderScreen() {
         {loading && !order ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
         ) : null}
+
         {error ? <Text style={styles.warn}>{error}</Text> : null}
+
         {order ? (
           <>
             <View style={[styles.card, shadows.soft]}>
               <Text style={styles.title}>Order #{order.id}</Text>
               <Text style={styles.meta}>
-                {order.storeName || 'Pharmacy'} · {formatMoney(order.total)} ·{' '}
-                {order.paymentLabel} ({order.paymentStatus ?? 'paid'})
+                {order.storeName || 'Pharmacy'} · {formatMoney(order.total)} · {order.paymentLabel} (
+                {order.paymentStatus ?? 'paid'})
               </Text>
               <Text style={styles.meta}>
                 {isPickup ? 'Pickup' : 'Deliver to'}: {order.addressLine || order.storeAddress || '—'}
               </Text>
-              <Text style={styles.meta}>Status: {order.status || 'placed'}</Text>
+              <Text style={styles.meta}>Status: {tracking?.status || order.status || 'placed'}</Text>
             </View>
 
             {!isPickup ? (
@@ -133,22 +191,76 @@ export default function TrackOrderScreen() {
                 <View style={[styles.card, shadows.soft]}>
                   <Text style={styles.title}>Waiting for rider assignment</Text>
                   <Text style={styles.meta}>
-                    Your pharmacy will assign a rider soon. Tracking map unlocks after assignment.
+                    Your pharmacy will assign a rider soon. Rider GPS and chat will appear after assignment.
                   </Text>
                 </View>
               ) : (
                 <>
                   <View style={[styles.card, shadows.soft]}>
-                    <Text style={styles.title}>{order.riderName || 'Rider'}</Text>
-                    <Text style={styles.meta}>{riderPhone || 'Phone on file after assignment'}</Text>
+                    <Text style={styles.title}>{riderName}</Text>
+                    <Text style={styles.meta}>Phone: {riderPhone || 'Not available'}</Text>
+                    <Text style={styles.meta}>Vehicle: {rider?.vehicle || 'Not provided'}</Text>
+                    <Text style={styles.meta}>
+                      GPS: {hasFreshGps ? 'Live location received' : rider?.stale ? 'Location is stale' : 'Waiting for GPS update'}
+                    </Text>
+                    {rider?.recordedAt ? (
+                      <Text style={styles.meta}>
+                        Last GPS update: {new Date(rider.recordedAt).toLocaleString()}
+                      </Text>
+                    ) : null}
                   </View>
+
                   <TrackingMap
-                    progress={mapProgress}
-                    distanceKm={order.distanceKm || mobileConfig.tracking.defaultDistanceKm}
-                    etaLabel={`ETA ~${order.etaMinutes || mobileConfig.tracking.expressEtaMinutes} min`}
-                    riderName={order.riderName || 'Rider'}
-                    onCall={callRider}
+                    riderLatitude={hasFreshGps ? rider?.latitude : null}
+                    riderLongitude={hasFreshGps ? rider?.longitude : null}
+                    storeLatitude={tracking?.store.latitude ?? null}
+                    storeLongitude={tracking?.store.longitude ?? null}
+                    riderName={riderName}
+                    gpsFresh={hasFreshGps}
                   />
+
+                  <View style={[styles.card, shadows.soft]}>
+                    <Text style={styles.title}>Chat with rider</Text>
+                    {messages.length === 0 ? (
+                      <Text style={styles.meta}>No messages yet. Send a message to your rider.</Text>
+                    ) : (
+                      messages.map((message) => (
+                        <View
+                          key={message.id}
+                          style={[
+                            styles.messageBubble,
+                            message.senderRole === 'customer' ? styles.customerBubble : styles.riderBubble,
+                          ]}
+                        >
+                          <Text style={styles.messageSender}>{message.senderName}</Text>
+                          <Text style={styles.messageBody}>{message.body}</Text>
+                          <Text style={styles.messageTime}>
+                            {new Date(message.createdAt).toLocaleTimeString()}
+                          </Text>
+                        </View>
+                      ))
+                    )}
+
+                    <View style={styles.chatComposer}>
+                      <TextInput
+                        value={messageText}
+                        onChangeText={setMessageText}
+                        placeholder="Type a message..."
+                        placeholderTextColor={colors.textSecondary}
+                        maxLength={500}
+                        multiline
+                        style={styles.chatInput}
+                      />
+                      <Pressable
+                        onPress={() => void submitMessage()}
+                        disabled={!messageText.trim() || sending}
+                        style={[styles.sendButton, (!messageText.trim() || sending) && styles.sendDisabled]}
+                      >
+                        <Text style={styles.sendText}>{sending ? '...' : 'Send'}</Text>
+                      </Pressable>
+                    </View>
+                    <Text style={styles.meta}>{messageText.length}/500 characters</Text>
+                  </View>
                 </>
               )
             ) : (
@@ -161,10 +273,7 @@ export default function TrackOrderScreen() {
 
             <OrderTimeline
               steps={order.steps}
-              activeIndex={Math.max(
-                0,
-                order.steps.findIndex((step) => !step.completed),
-              )}
+              activeIndex={Math.max(0, order.steps.findIndex((step) => !step.completed))}
             />
 
             <View style={[styles.card, shadows.soft, { flexDirection: 'column', gap: 6 }]}>
@@ -184,14 +293,12 @@ export default function TrackOrderScreen() {
       <View style={styles.footer}>
         {!isPickup ? (
           <PrimaryButton
-            label={waitingForRider ? 'Waiting for rider' : 'Call Rider'}
+            label="Call Rider"
             onPress={callRider}
             disabled={waitingForRider || !riderPhone}
             style={{ flex: 1 }}
           />
-        ) : (
-          <PrimaryButton label="View orders" onPress={() => router.replace('/orders')} style={{ flex: 1 }} />
-        )}
+        ) : null}
         <PrimaryButton
           label="Refresh"
           variant="outline"
@@ -223,4 +330,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
   },
+  messageBubble: {
+    maxWidth: '88%',
+    borderRadius: radii.lg,
+    padding: 10,
+    marginTop: 10,
+  },
+  customerBubble: { alignSelf: 'flex-end', backgroundColor: colors.accentSoft },
+  riderBubble: { alignSelf: 'flex-start', backgroundColor: colors.background },
+  messageSender: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+  messageBody: { marginTop: 3, color: colors.text, fontSize: 14 },
+  messageTime: { marginTop: 4, color: colors.textSecondary, fontSize: 10, textAlign: 'right' },
+  chatComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 14 },
+  chatInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 100,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+  },
+  sendButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: radii.lg,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendDisabled: { opacity: 0.45 },
+  sendText: { color: '#FFFFFF', fontWeight: '700' },
 });

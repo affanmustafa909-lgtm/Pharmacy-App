@@ -40,8 +40,6 @@ export type Address = {
   street: string;
   area: string;
   city: string;
-  state?: string;
-  country?: string;
   landmark?: string;
   deliveryInstructions?: string;
   line: string;
@@ -247,6 +245,48 @@ export type CatalogPhotoMatch = {
   inStock: boolean;
   rxRequired: boolean;
   score: number;
+};
+
+export type MatchTier = 'exact' | 'same_strength' | 'same_form' | 'formula_only';
+
+/** Same-formula / related medicine from catalog scan / alternatives APIs. */
+export type AlternativeMedicine = {
+  id: string;
+  storeId: string;
+  storeName?: string;
+  sku: string;
+  name: string;
+  brand: string;
+  genericName: string;
+  strength: string;
+  unitLabel: string;
+  price: number;
+  stock: number;
+  inStock: boolean;
+  rxRequired: boolean;
+  matchTier?: MatchTier;
+  matchLabel?: string;
+};
+
+export type MedicineIdentifyResult = {
+  identified: {
+    product: AlternativeMedicine;
+    formulaVerified: boolean;
+    formula: string;
+    strength: string;
+    dosageForm: string;
+  } | null;
+  exactAlternatives: AlternativeMedicine[];
+  relatedAlternatives: AlternativeMedicine[];
+  formulaVerified: boolean;
+  message: string;
+  safetyNote: string;
+  queryUsed?: string;
+  ocr?: {
+    text: string;
+    medicineHint: string;
+    confidence: number;
+  };
 };
 
 export type Prescription = {

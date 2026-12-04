@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+﻿import { Platform } from 'react-native';
 
 import { PRODUCT_IMAGES } from '../data/products';
 import type {
@@ -88,14 +88,14 @@ export type ProfileUser = {
   role: string;
 };
 
-async function request(path: string, init: RequestInit = {}) {
+async function request(path: string, init: RequestInit = {}, timeoutMs = 20000) {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const timeout = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error(`API timeout (${API_BASE}${path})`)), 20000);
+    setTimeout(() => reject(new Error(`API timeout (${API_BASE}${path})`)), timeoutMs);
   });
   const response = (await Promise.race([
     fetch(`${API_BASE}${path}`, { ...init, headers }),
@@ -236,6 +236,8 @@ export async function loadCatalog(query?: {
   q?: string;
   storeId?: string;
   category?: string;
+  brand?: string;
+  companyId?: string;
   strength?: string;
   inStock?: boolean;
 }) {
@@ -243,6 +245,8 @@ export async function loadCatalog(query?: {
   if (query?.q) params.set('q', query.q);
   if (query?.storeId) params.set('storeId', query.storeId);
   if (query?.category) params.set('category', query.category);
+  if (query?.brand) params.set('brand', query.brand);
+  if (query?.companyId) params.set('companyId', query.companyId);
   if (query?.strength) params.set('strength', query.strength);
   if (query?.inStock != null) params.set('inStock', String(query.inStock));
   const suffix = params.toString() ? `?${params}` : '';
@@ -260,6 +264,26 @@ export async function loadSuggestions(q: string): Promise<SearchSuggestion[]> {
 export async function loadCategories(): Promise<string[]> {
   const payload = (await request('/catalog/categories')) as { categories: string[] };
   return payload.categories.filter(Boolean);
+}
+
+export async function loadCompanies(storeId?: string): Promise<{ id: string; name: string }[]> {
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/catalog/companies${suffix}`)) as {
+    items?: { id: string; name: string }[];
+    companies?: string[];
+  };
+  if (payload.items?.length) return payload.items;
+  return (payload.companies || []).map((name) => ({ id: name, name }));
+}
+
+/** Lookup medicine by barcode, QR payload, or SKU. */
+export async function lookupProductByCode(code: string, storeId?: string) {
+  const params = new URLSearchParams({ code: code.trim() });
+  if (storeId) params.set('storeId', storeId);
+  const payload = (await request(`/catalog/lookup?${params}`)) as { product: CatalogProduct };
+  return toProduct(payload.product, 0);
 }
 
 export async function loadStrengths(storeId?: string): Promise<string[]> {
@@ -466,6 +490,53 @@ export async function identifyMedicinePhoto(input: {
   }>;
 }
 
+/** Same-formula alternatives for a known catalog product. */
+export async function loadProductAlternatives(productId: string, storeId?: string, preferExact = false) {
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  if (preferExact) params.set('exact', '1');
+  const qs = params.toString();
+  return request(
+    `/catalog/products/${encodeURIComponent(productId)}/alternatives${qs ? `?${qs}` : ''}`,
+  ) as Promise<import('../types').MedicineIdentifyResult>;
+}
+
+/** Identify medicine from typed / OCR text and return same-formula alternatives. */
+export async function identifyMedicineScan(input: {
+  productId?: string;
+  query?: string;
+  scannedText?: string;
+  storeId?: string;
+  preferExact?: boolean;
+}) {
+  return request('/catalog/scan/identify', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<import('../types').MedicineIdentifyResult>;
+}
+
+/**
+ * OCR a packaging / label photo, then return identified medicine + same-formula alternatives.
+ * Uses a longer timeout because Tesseract OCR can be slow on first run.
+ */
+export async function analyzeMedicineScan(input: {
+  imageUri: string;
+  fileName?: string;
+  mimeType?: string;
+  storeId?: string;
+}) {
+  const form = new FormData();
+  if (input.storeId) form.append('storeId', input.storeId);
+  form.append('image', {
+    uri: input.imageUri,
+    name: input.fileName || 'scan.jpg',
+    type: input.mimeType || 'image/jpeg',
+  } as unknown as Blob);
+  return request('/catalog/scan/analyze', { method: 'POST', body: form }, 60000) as Promise<
+    import('../types').MedicineIdentifyResult
+  >;
+}
+
 export async function matchMedicinePhoto(input: {
   storeId?: string;
   detected: import('../types').DetectedMedicine;
@@ -573,8 +644,6 @@ function mapAddress(
     street: item.street ?? '',
     area: item.area ?? item.subCity ?? '',
     city: item.city ?? '',
-    state: item.state ?? '',
-    country: item.country ?? '',
     landmark: item.landmark ?? '',
     deliveryInstructions: item.deliveryInstructions ?? '',
     line: item.line,
@@ -594,8 +663,6 @@ function addressPayload(input: Omit<Address, 'id' | 'line'> & { line?: string; i
     area: input.area,
     subCity: input.area,
     city: input.city,
-    state: input.state ?? '',
-    country: input.country ?? '',
     landmark: input.landmark ?? '',
     deliveryInstructions: input.deliveryInstructions ?? '',
     line: input.line,
@@ -635,8 +702,6 @@ export async function updateAddress(
         street: input.street ?? '',
         area: input.area ?? '',
         city: input.city ?? '',
-        state: input.state ?? '',
-        country: input.country ?? '',
         landmark: input.landmark,
         deliveryInstructions: input.deliveryInstructions,
         lat: input.lat ?? null,
@@ -717,6 +782,59 @@ export async function loadOrderByNumber(number: string) {
   }>;
 }
 
+export type OrderTracking = {
+  orderNumber: string;
+  status: string;
+  deliveryType: 'standard' | 'express' | 'pickup';
+  addressLine: string;
+  rider: {
+    id: string;
+    name: string;
+    phone: string | null;
+    vehicle: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    recordedAt: string | null;
+    stale: boolean;
+    freshness: string;
+    ageMs: number | null;
+  } | null;
+  store: {
+    id: string;
+    name: string;
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+  };
+};
+
+export type OrderMessage = {
+  id: string;
+  senderRole: 'rider' | 'customer';
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+export async function loadOrderTracking(number: string) {
+  return request(
+    `/orders/${encodeURIComponent(number)}/tracking`,
+  ) as Promise<OrderTracking>;
+}
+
+export async function loadOrderMessages(number: string) {
+  const result = (await request(
+    `/orders/${encodeURIComponent(number)}/messages`,
+  )) as { orderNumber: string; riderName: string | null; riderPhone: string | null; messages: OrderMessage[] };
+  return result;
+}
+
+export async function sendOrderMessage(number: string, body: string) {
+  return request(`/orders/${encodeURIComponent(number)}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  }) as Promise<{ message: OrderMessage }>;
+}
 export function toProduct(raw: CatalogProduct, index = 0): Product {
   const remoteImage = raw.imageUrl
     ? { uri: raw.imageUrl.startsWith('http') ? raw.imageUrl : `${API_BASE}${raw.imageUrl}` }
@@ -779,8 +897,6 @@ export async function loadNearbyStores(input: {
         street: input.address.street,
         area: input.address.area,
         city: input.address.city,
-        state: input.address.state,
-        country: input.address.country,
         landmark: input.address.landmark,
         deliveryInstructions: input.address.deliveryInstructions,
         line: input.address.line,
@@ -966,3 +1082,4 @@ export async function placeCustomerOrder(input: {
     throw error;
   }
 }
+

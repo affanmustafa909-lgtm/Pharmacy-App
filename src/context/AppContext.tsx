@@ -567,7 +567,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     products,
     selectedDeliveryId,
     selectedAddressId,
-    addresses,
     catalogStatus,
     activePromo,
     prescriptionNumber,

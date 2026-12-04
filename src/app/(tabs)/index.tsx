@@ -1,7 +1,7 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -18,7 +18,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CircleButton } from '@/components/CircleButton';
 import { ProductCard } from '@/components/ProductCard';
-import { loadNotifications } from '@/lib/api';
 import { useApp } from '@/context/AppContext';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { Product } from '@/types';
@@ -32,37 +31,10 @@ export default function HomeScreen() {
     useApp();
   const quickActions = mobileConfig.quickActions;
 
-  const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
-
   useFocusEffect(
     useCallback(() => {
       void refreshCatalog();
     }, [refreshCatalog]),
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!isAuthenticated) {
-        setNotificationUnreadCount(0);
-        return;
-      }
-
-      let active = true;
-
-      void loadNotifications()
-        .then((payload) => {
-          if (active) {
-            setNotificationUnreadCount(payload.unreadCount);
-          }
-        })
-        .catch(() => {
-          if (active) setNotificationUnreadCount(0);
-        });
-
-      return () => {
-        active = false;
-      };
-    }, [isAuthenticated]),
   );
   const displayName = isAuthenticated ? user?.name ?? 'Hera' : 'Guest';
   const initials = displayName
@@ -94,7 +66,7 @@ export default function HomeScreen() {
                 <Text style={styles.location}>{selectedStore?.name ?? location}</Text>
               </Pressable>
             </View>
-            <CircleButton icon="notifications-outline" showDot={notificationUnreadCount > 0} onPress={() => router.push('/notifications')} />
+            <CircleButton icon="notifications-outline" showDot onPress={() => router.push('/notifications')} />
           </View>
 
           <View style={styles.heroRow}>

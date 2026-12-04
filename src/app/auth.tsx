@@ -1,8 +1,10 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -34,6 +36,82 @@ type FieldErrors = {
   code?: string;
 };
 
+
+function AuthBackdrop() {
+  const floatA = useRef(new Animated.Value(0)).current;
+  const floatB = useRef(new Animated.Value(0)).current;
+  const floatC = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const makeFloat = (value: Animated.Value, duration: number) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(value, {
+            toValue: 1,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(value, {
+            toValue: 0,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+
+    const animations = [
+      makeFloat(floatA, 4400),
+      makeFloat(floatB, 5200),
+      makeFloat(floatC, 4800),
+    ];
+
+    animations.forEach((animation) => animation.start());
+    return () => animations.forEach((animation) => animation.stop());
+  }, [floatA, floatB, floatC]);
+
+  const move = (value: Animated.Value, distance: number) =>
+    value.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-distance, distance],
+    });
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[
+        styles.backdropCapsule,
+        styles.backdropCapsuleOne,
+        { transform: [{ translateY: move(floatA, 14) }, { rotate: '32deg' }] },
+      ]}>
+        <View style={styles.backdropCapsuleLine} />
+      </Animated.View>
+
+      <Animated.View style={[
+        styles.backdropCapsule,
+        styles.backdropCapsuleTwo,
+        { transform: [{ translateY: move(floatB, 12) }, { rotate: '-28deg' }] },
+      ]}>
+        <View style={styles.backdropCapsuleLine} />
+      </Animated.View>
+
+      <Animated.View style={[
+        styles.backdropCross,
+        styles.backdropCrossOne,
+        { transform: [{ translateY: move(floatC, 12) }] },
+      ]}>
+        <View style={styles.backdropCrossHorizontal} />
+        <View style={styles.backdropCrossVertical} />
+      </Animated.View>
+
+      <Animated.View style={[
+        styles.backdropRing,
+        { transform: [{ translateY: move(floatB, 10) }] },
+      ]} />
+    </View>
+  );
+}
+
 export default function AuthScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -43,6 +121,44 @@ export default function AuthScreen() {
   const initialMode = route.params?.mode === 'signup' ? 'signup' : 'signin';
 
   const [mode, setMode] = useState<Mode>(initialMode);
+  const entranceAnim = useRef(new Animated.Value(0)).current;
+  const heroFloat = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    entranceAnim.setValue(0);
+
+    const animation = Animated.timing(entranceAnim, {
+      toValue: 1,
+      duration: 650,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+
+    animation.start();
+    return () => animation.stop();
+  }, [mode, entranceAnim]);
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(heroFloat, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(heroFloat, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    animation.start();
+    return () => animation.stop();
+  }, [heroFloat]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -91,7 +207,7 @@ export default function AuthScreen() {
     navigation.replace(returnTo);
   };
 
-  // If already signed in when opening this screen, continue — do not loop back here.
+  // If already signed in when opening this screen, continue â€” do not loop back here.
   useEffect(() => {
     if (user) goNext();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on initial auth presence
@@ -195,6 +311,7 @@ export default function AuthScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
     >
+      <AuthBackdrop />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable style={styles.backBtn} onPress={() => navigation.goBack()} hitSlop={12}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -213,6 +330,17 @@ export default function AuthScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
+        <Animated.View
+          style={{
+            opacity: entranceAnim,
+            transform: [{
+              translateY: entranceAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [22, 0],
+              }),
+            }],
+          }}
+        >
         <Text style={styles.title}>
           {mode === 'signin'
             ? 'Sign in to Hera'
@@ -231,8 +359,21 @@ export default function AuthScreen() {
                 ? 'We will email a one-time code that expires in 15 minutes.'
                 : 'Enter the code and choose a new password.'}
         </Text>
+        </Animated.View>
 
-        <CapsuleHero />
+        <Animated.View
+          style={{
+            opacity: entranceAnim,
+            transform: [{
+              translateY: heroFloat.interpolate({
+                inputRange: [0, 1],
+                outputRange: [5, -9],
+              }),
+            }],
+          }}
+        >
+          <CapsuleHero />
+        </Animated.View>
 
         {providers.google ? (
           <PrimaryButton
@@ -253,7 +394,28 @@ export default function AuthScreen() {
         ) : null}
 
         {providers.password ? (
-          <View style={styles.form}>
+          <Animated.View
+            style={[
+              styles.form,
+              {
+                opacity: entranceAnim,
+                transform: [
+                  {
+                    translateY: entranceAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [30, 0],
+                    }),
+                  },
+                  {
+                    scale: entranceAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.97, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
             {mode === 'signup' ? (
               <View style={styles.field}>
                 <Text style={styles.label}>Full name</Text>
@@ -432,7 +594,7 @@ export default function AuthScreen() {
               onPress={() => void finish()}
               style={styles.submit}
             />
-          </View>
+          </Animated.View>
         ) : null}
 
         <Pressable
@@ -461,19 +623,25 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F1F5F4',
   },
   header: {
     paddingHorizontal: SIDE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 72,
+    minWidth: 76,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: '#E4ECE9',
   },
   backText: {
     ...typography.caption,
@@ -482,51 +650,67 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     ...typography.brand,
-    color: colors.text,
+    color: '#173B38',
+    fontWeight: '900',
+    letterSpacing: 1.2,
   },
   headerSpacer: {
     minWidth: 72,
   },
   content: {
     paddingHorizontal: SIDE,
-    paddingTop: 4,
+    paddingTop: 10,
   },
   title: {
     ...typography.title,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
-    color: colors.text,
+    fontSize: 29,
+    lineHeight: 36,
+    letterSpacing: -0.8,
+    fontWeight: '800',
+    color: '#173B38',
   },
   subtitle: {
     ...typography.body,
-    marginTop: 6,
-    marginBottom: 4,
+    marginTop: 8,
+    marginBottom: 10,
+    color: '#71817D',
+    lineHeight: 22,
   },
   oauthGap: {
     marginTop: 8,
   },
   form: {
-    marginTop: 4,
-    gap: 12,
+    marginTop: 16,
+    gap: 15,
+    padding: 18,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7EFEC',
+    shadowColor: '#174A42',
+    shadowOffset: { width: 0, height: 9 },
+    shadowOpacity: 0.07,
+    shadowRadius: 20,
+    elevation: 4,
   },
   field: {
-    gap: 6,
+    gap: 8,
   },
   label: {
     ...typography.caption,
-    color: colors.text,
-    fontWeight: '600',
+    color: '#34534D',
+    fontWeight: '700',
     fontSize: 13,
+    letterSpacing: 0.2,
   },
   input: {
-    height: 50,
-    borderRadius: 13,
-    backgroundColor: colors.surface,
+    height: 54,
+    borderRadius: 15,
+    backgroundColor: '#F7FAF9',
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    color: colors.text,
+    borderColor: '#E4ECE9',
+    paddingHorizontal: 16,
+    color: '#173B38',
     fontSize: 15,
   },
   inputError: {
@@ -546,9 +730,10 @@ const styles = StyleSheet.create({
   },
   eyeBtn: {
     position: 'absolute',
-    right: 12,
-    height: 50,
+    right: 13,
+    height: 54,
     justifyContent: 'center',
+    paddingHorizontal: 5,
   },
   error: {
     color: colors.danger,
@@ -567,19 +752,99 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   submit: {
-    marginTop: 4,
-    backgroundColor: colors.primary,
+    marginTop: 7,
+    borderRadius: 16,
+    backgroundColor: '#239F91',
+    shadowColor: '#239F91',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.20,
+    shadowRadius: 12,
+    elevation: 4,
   },
   switchRow: {
-    marginTop: 18,
+    marginTop: 23,
+    marginBottom: 12,
     alignItems: 'center',
+    paddingVertical: 10,
   },
   switchText: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: '#71817D',
+    fontSize: 13,
   },
   switchLink: {
-    color: colors.accent,
-    fontWeight: '700',
+    color: '#168F82',
+    fontWeight: '800',
   },
+
+  backdropCapsule: {
+    position: 'absolute',
+    width: 104,
+    height: 34,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+    opacity: 0.07,
+    overflow: 'hidden',
+  },
+  backdropCapsuleOne: {
+    top: 145,
+    right: -24,
+  },
+  backdropCapsuleTwo: {
+    bottom: 175,
+    left: -30,
+    width: 88,
+  },
+  backdropCapsuleLine: {
+    position: 'absolute',
+    left: '48%',
+    top: 0,
+    height: '100%',
+    width: 1,
+    backgroundColor: colors.accent,
+  },
+  backdropCross: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.10,
+  },
+  backdropCrossOne: {
+    top: 310,
+    right: 35,
+  },
+  backdropCrossHorizontal: {
+    position: 'absolute',
+    width: 26,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+  },
+  backdropCrossVertical: {
+    position: 'absolute',
+    width: 6,
+    height: 26,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+  },
+  backdropRing: {
+    position: 'absolute',
+    left: 25,
+    bottom: 245,
+    width: 58,
+    height: 58,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    opacity: 0.10,
+  },
+
 });
+
+
+
+

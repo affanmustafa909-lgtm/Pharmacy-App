@@ -22,10 +22,10 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { ProductVisual } from '@/components/ProductVisual';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { useApp } from '@/context/AppContext';
-import { loadAvailability, notifyBackInStock } from '@/lib/api';
+import { loadAvailability, loadProductAlternatives, notifyBackInStock } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
-import type { Product, StoreAvailability } from '@/types';
+import type { AlternativeMedicine, Product, StoreAvailability } from '@/types';
 
 const { width } = Dimensions.get('window');
 const CARD = width * 0.72;
@@ -57,6 +57,9 @@ export default function ProductDetailScreen() {
   const [availability, setAvailability] = useState<StoreAvailability[]>([]);
   const [showStores, setShowStores] = useState(false);
   const [notifyMsg, setNotifyMsg] = useState('');
+  const [alternatives, setAlternatives] = useState<AlternativeMedicine[]>([]);
+  const [altNote, setAltNote] = useState('');
+  const [altLoading, setAltLoading] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -76,6 +79,33 @@ export default function ProductDetailScreen() {
   }, [id, products]);
 
   const product = products[activeIndex] ?? routeProduct;
+
+  useEffect(() => {
+    if (!product?.id) {
+      setAlternatives([]);
+      setAltNote('');
+      return;
+    }
+    let cancelled = false;
+    setAltLoading(true);
+    void loadProductAlternatives(product.id, product.storeId)
+      .then((result) => {
+        if (cancelled) return;
+        setAlternatives([...(result.exactAlternatives || []), ...(result.relatedAlternatives || [])]);
+        setAltNote(result.message || result.safetyNote || '');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAlternatives([]);
+        setAltNote('');
+      })
+      .finally(() => {
+        if (!cancelled) setAltLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.storeId]);
 
   const description = useMemo(() => {
     if (!product) return '';
@@ -274,6 +304,40 @@ export default function ProductDetailScreen() {
               )}
             </View>
           ) : null}
+
+          <View style={styles.altBlock}>
+            <Text style={styles.storeTitle}>Same formula / Alternatives</Text>
+            {altLoading ? (
+              <Text style={styles.unitPrice}>Looking up related medicines…</Text>
+            ) : alternatives.length === 0 ? (
+              <Text style={styles.unitPrice}>
+                {altNote || 'No other same-ingredient medicines found at this pharmacy.'}
+              </Text>
+            ) : (
+              <>
+                {altNote ? <Text style={styles.unitPrice}>{altNote}</Text> : null}
+                {alternatives.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    style={styles.storeRow}
+                    onPress={() => {
+                      if (item.storeId) setSelectedStoreId(item.storeId);
+                      router.push(`/product/${item.id}`);
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.storeName}>{item.name}</Text>
+                      <Text style={styles.unitPrice}>
+                        {[item.matchLabel, item.strength, item.unitLabel].filter(Boolean).join(' · ')}
+                        {item.inStock ? ` · ${item.stock} in stock` : ' · Out of stock'}
+                      </Text>
+                    </View>
+                    <Text style={styles.storePrice}>{formatMoney(item.price)}</Text>
+                  </Pressable>
+                ))}
+              </>
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -432,6 +496,10 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  altBlock: {
+    marginTop: spacing.xl,
+    gap: 8,
   },
   notifyMsg: {
     marginTop: 8,
