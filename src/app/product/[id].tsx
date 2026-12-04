@@ -25,6 +25,7 @@ import { useApp } from '@/context/AppContext';
 import {
   loadAvailability,
   loadMedicineAlternatives,
+  loadProduct,
   notifyBackInStock,
   toProduct,
   type MedicineAlternative,
@@ -57,7 +58,12 @@ export default function ProductDetailScreen() {
   const listRef = useRef<FlatList<Product>>(null);
   const [qty, setQty] = useState(1);
   const [expanded, setExpanded] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, products.findIndex((p) => p.id === id)));
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const idx = products.findIndex((p) => p.id === id);
+    return idx >= 0 ? idx : 0;
+  });
+  const [remoteProduct, setRemoteProduct] = useState<Product | null>(null);
+  const [productMissing, setProductMissing] = useState(false);
   const [availability, setAvailability] = useState<StoreAvailability[]>([]);
   const [showStores, setShowStores] = useState(false);
   const [notifyMsg, setNotifyMsg] = useState('');
@@ -75,17 +81,46 @@ export default function ProductDetailScreen() {
   );
 
   useEffect(() => {
-    const index = Math.max(0, products.findIndex((p) => p.id === id));
-    setActiveIndex(index);
+    const index = products.findIndex((p) => p.id === id);
     setQty(1);
     setExpanded(false);
-    if (products.length === 0) return;
-    requestAnimationFrame(() => {
-      listRef.current?.scrollToOffset({ offset: index * ITEM_WIDTH, animated: false });
-    });
+    setProductMissing(false);
+    if (index >= 0) {
+      setRemoteProduct(null);
+      setActiveIndex(index);
+      requestAnimationFrame(() => {
+        listRef.current?.scrollToOffset({ offset: index * ITEM_WIDTH, animated: false });
+      });
+      return;
+    }
+    // Missing from local catalog — fetch by id instead of falling back to products[0].
+    if (!id) {
+      setProductMissing(true);
+      return;
+    }
+    let cancelled = false;
+    void loadProduct(id)
+      .then((fetched) => {
+        if (cancelled) return;
+        setRemoteProduct(fetched);
+        setProductMissing(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRemoteProduct(null);
+        setProductMissing(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id, products]);
 
-  const product = products[activeIndex] ?? routeProduct;
+  const product =
+    (products.find((p) => p.id === id) ??
+      (products[activeIndex]?.id === id ? products[activeIndex] : undefined) ??
+      routeProduct ??
+      remoteProduct) ||
+    undefined;
 
   useEffect(() => {
     if (!product?.id) {
@@ -141,8 +176,15 @@ export default function ProductDetailScreen() {
       <View style={[styles.screen, { paddingTop: insets.top, paddingHorizontal: 24 }]}>
         <CircleButton icon="chevron-back" onPress={() => router.back()} />
         <Text style={styles.title}>
-          {catalogStatus === 'loading' ? 'Loading medicine…' : 'This medicine is not available.'}
+          {catalogStatus === 'loading' && !productMissing
+            ? 'Loading medicine…'
+            : productMissing
+              ? 'This medicine was not found.'
+              : 'Loading medicine…'}
         </Text>
+        {productMissing ? (
+          <PrimaryButton label="Go back" onPress={() => router.back()} style={{ marginTop: 16 }} />
+        ) : null}
       </View>
     );
   }

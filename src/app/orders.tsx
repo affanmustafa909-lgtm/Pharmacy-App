@@ -6,7 +6,8 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { createReorderReminder, loadMyOrders, loadMyReviews } from '@/lib/api';
+import { useApp } from '@/context/AppContext';
+import { buyAgain, createReorderReminder, loadMyOrders, loadMyReviews } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
 
@@ -18,6 +19,7 @@ function isReviewableStatus(status: string) {
 
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
+  const { selectedStoreId, selectStoreForCheckout, replaceCart } = useApp();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [reviewedOrderNumbers, setReviewedOrderNumbers] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -25,6 +27,7 @@ export default function OrdersScreen() {
   const [message, setMessage] = useState('');
   const [reviewsError, setReviewsError] = useState('');
   const [remindingKey, setRemindingKey] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     setStatus('loading');
@@ -52,6 +55,50 @@ export default function OrdersScreen() {
       refresh();
     }, [refresh]),
   );
+
+  const onBuyAgainCartFill = async (order: OrderRow) => {
+    setBusyId(order.id);
+    setMessage('');
+    setError('');
+    try {
+      const result = await buyAgain(order.id, selectedStoreId || undefined);
+      const available = result.lines.filter((line) => line.available && line.productId);
+      const blocked = result.lines.filter((line) => !line.available);
+      if (!available.length) {
+        setMessage(
+          blocked.length
+            ? `Unavailable: ${blocked.map((line) => `${line.name}${line.reason ? ` (${line.reason})` : ''}`).join(', ')}`
+            : 'None of those items are available right now.',
+        );
+        return;
+      }
+      // Await catalog switch before replaceCart so remap of the old cart cannot overwrite buy-again lines.
+      if (result.storeId && result.storeId !== selectedStoreId) {
+        await selectStoreForCheckout(result.storeId).catch(() => undefined);
+      }
+      replaceCart(
+        available.map((line) => ({
+          productId: line.productId!,
+          quantity: line.quantity,
+        })),
+      );
+      const rxNote = available.some((line) => line.rxRequired)
+        ? ' Some items need a prescription before checkout.'
+        : '';
+      setMessage(
+        blocked.length
+          ? `Added ${available.length} item(s). Unavailable: ${blocked
+              .map((line) => `${line.name}${line.reason ? ` (${line.reason})` : ''}`)
+              .join(', ')}.${rxNote}`
+          : `Cart updated with current prices and stock.${rxNote}`,
+      );
+      router.toCart();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not buy again');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const remindOrder = (order: OrderRow) => {
     const key = `order:${order.id}`;
@@ -164,9 +211,10 @@ export default function OrdersScreen() {
                 ) : (
                   <Pressable
                     style={styles.btn}
-                    onPress={() => router.push(`/reorder/${encodeURIComponent(order.id)}`)}
+                    disabled={busyId === order.id}
+                    onPress={() => void onBuyAgainCartFill(order)}
                   >
-                    <Text style={styles.btnText}>Buy again</Text>
+                    <Text style={styles.btnText}>{busyId === order.id ? 'Checking…' : 'Buy again'}</Text>
                   </Pressable>
                 )}
                 <Pressable
@@ -181,10 +229,13 @@ export default function OrdersScreen() {
               {trackable ? (
                 <Pressable
                   style={styles.remindOrderBtn}
-                  onPress={() => router.push(`/reorder/${encodeURIComponent(order.id)}`)}
+                  disabled={busyId === order.id}
+                  onPress={() => void onBuyAgainCartFill(order)}
                 >
                   <Ionicons name="refresh-outline" size={16} color={colors.accentDark} />
-                  <Text style={styles.remindOrderText}>Buy again</Text>
+                  <Text style={styles.remindOrderText}>
+                    {busyId === order.id ? 'Checking…' : 'Buy again (fill cart)'}
+                  </Text>
                 </Pressable>
               ) : null}
               <Pressable

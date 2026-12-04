@@ -85,6 +85,48 @@ export type AddressInput = {
   isDefault?: boolean;
 };
 
+export type NearbyStoreOption = {
+  id: string;
+  name: string;
+  address: string;
+  openUntil?: string;
+  rating?: number;
+  distanceKm?: number | null;
+  deliveryFee: number;
+  etaMinutes: number;
+  canFulfillAll: boolean;
+  availability: {
+    sku: string;
+    quantity: number;
+    available: boolean;
+    productId?: string | null;
+    name: string;
+    price: number | null;
+    stock: number;
+  }[];
+};
+
+export type CheckoutPlanStore = {
+  storeId: string;
+  storeName: string;
+  storeAddress: string;
+  items: {
+    productId: string;
+    name: string;
+    sku: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }[];
+  productSubtotal: number;
+  deliveryCharge: number;
+  serviceCharge: number;
+  bfpCharge: number;
+  discount: number;
+  total: number;
+  etaMinutes: number;
+};
+
 export type DeliveryOption = {
   id: 'standard' | 'express' | 'pickup';
   title: string;
@@ -200,6 +242,8 @@ export type OrderItem = {
 
 export type Order = {
   id: string;
+  /** All order numbers from a multi-store split checkout (includes primary id). */
+  relatedOrderIds?: string[];
   total: number;
   itemCount: number;
   deliveryType: DeliveryOption['id'];
@@ -211,8 +255,13 @@ export type Order = {
   storeName?: string;
   storeAddress?: string;
   openUntil?: string;
+  addressLine?: string;
+  recipientName?: string;
+  recipientPhone?: string;
   /** Backend-assigned rider name when known; null/empty means unassigned. */
   riderName: string | null;
+  riderPhone?: string | null;
+  waitingForRider?: boolean;
   etaMinutes: number;
   distanceKm: number;
   steps: OrderStatusStep[];
@@ -291,14 +340,85 @@ export type StoreAvailability = {
   batch: string;
 };
 
+export type DetectedMedicine = {
+  name?: string;
+  strength?: string;
+  form?: string;
+  packSize?: string;
+  confidence?: number;
+  unclear?: boolean;
+};
+
+export type CatalogPhotoMatch = {
+  productId: string;
+  storeId: string;
+  storeName: string;
+  sku: string;
+  name: string;
+  genericName: string;
+  strength: string;
+  form: string;
+  packSize: string;
+  price: number;
+  stock: number;
+  inStock: boolean;
+  rxRequired: boolean;
+  score: number;
+};
+
+export type MatchTier = 'exact' | 'same_strength' | 'same_form' | 'formula_only';
+
+/** Same-formula / related medicine from catalog scan / alternatives APIs. */
+export type AlternativeMedicine = {
+  id: string;
+  storeId: string;
+  storeName?: string;
+  sku: string;
+  name: string;
+  brand: string;
+  genericName: string;
+  strength: string;
+  unitLabel: string;
+  price: number;
+  stock: number;
+  inStock: boolean;
+  rxRequired: boolean;
+  matchTier?: MatchTier;
+  matchLabel?: string;
+};
+
+export type MedicineIdentifyResult = {
+  identified: {
+    product: AlternativeMedicine;
+    formulaVerified: boolean;
+    formula: string;
+    strength: string;
+    dosageForm: string;
+  } | null;
+  exactAlternatives: AlternativeMedicine[];
+  relatedAlternatives: AlternativeMedicine[];
+  formulaVerified: boolean;
+  message: string;
+  safetyNote: string;
+  queryUsed?: string;
+  ocr?: {
+    text: string;
+    medicineHint: string;
+    confidence: number;
+  };
+};
+
 export type Prescription = {
   id: string;
   number: string;
   status: string;
+  uploadType?: 'medicine_packaging' | 'prescription' | string;
   medicineName: string;
   imageUrl: string;
   imageReadable?: boolean;
   scannedText: string;
+  detectedDetails?: DetectedMedicine;
+  linkedProductId?: string | null;
   verifiedItems: {
     name: string;
     strength?: string;
@@ -307,12 +427,15 @@ export type Prescription = {
     sku?: string;
     packSize?: string;
     unitLabel?: string;
+    productId?: string;
   }[];
   customerNote: string;
   notes: string;
   storeId: string;
   storeName: string;
+  storeAddress?: string;
   submittedAt: string;
+  updatedAt?: string;
 };
 
 export type AppNotification = {

@@ -6,8 +6,8 @@ export type TabParamList = {
 };
 
 export type AuthStackParamList = {
-  SignIn: undefined;
-  SignUp: undefined;
+  SignIn: { returnTo?: 'Checkout' } | undefined;
+  SignUp: { returnTo?: 'Checkout' } | undefined;
   /** Remote forgot/reset password flow (preserved). */
   ForgotPassword: { email?: string } | undefined;
 };

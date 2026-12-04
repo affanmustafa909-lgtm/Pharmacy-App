@@ -94,7 +94,16 @@ export default function PrescriptionsScreen() {
             <Text style={styles.title}>{item.medicineName || 'Awaiting verification'}</Text>
             <Text style={styles.meta}>
               {statusLabel(item.status)} · {item.storeName}
+              {item.uploadType ? ` · ${item.uploadType.replaceAll('_', ' ')}` : ''}
             </Text>
+            {item.detectedDetails?.name || item.detectedDetails?.strength ? (
+              <Text style={styles.meta}>
+                Detected:{' '}
+                {[item.detectedDetails.name, item.detectedDetails.strength, item.detectedDetails.form, item.detectedDetails.packSize]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : null}
             {item.imageUrl ? <PrescriptionImage path={item.imageUrl} /> : null}
             {item.imageReadable === false || item.status === 'needs_clearer_photo' ? (
               <Text style={styles.warn}>

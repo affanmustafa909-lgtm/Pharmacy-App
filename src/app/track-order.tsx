@@ -230,6 +230,16 @@ export default function TrackOrderScreen() {
                         : 'Pharmacy map location unavailable. Rider GPS will appear here when fresh.'
                       : 'No tracking data')}
               </Text>
+              {error && !tracking ? (
+                <PrimaryButton
+                  label="Try again"
+                  onPress={() => {
+                    setLoading(true);
+                    void refresh();
+                  }}
+                  style={{ marginTop: 16, alignSelf: 'stretch' }}
+                />
+              ) : null}
             </View>
           )}
           {!storeHasCoords && tracking ? (

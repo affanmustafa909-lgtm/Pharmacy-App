@@ -123,6 +123,17 @@ export default function OrderSuccessScreen() {
             router.replace(`/track-order?orderNumber=${encodeURIComponent(lastOrder.id)}`)
           }
         />
+        {(lastOrder.relatedOrderIds ?? [])
+          .filter((id) => id !== lastOrder.id)
+          .map((id) => (
+            <PrimaryButton
+              key={id}
+              label={`Track ${id}`}
+              variant="outline"
+              onPress={() => router.push(`/track-order?orderNumber=${encodeURIComponent(id)}`)}
+              style={{ marginTop: 12 }}
+            />
+          ))}
         <PrimaryButton
           label="View receipt"
           variant="outline"

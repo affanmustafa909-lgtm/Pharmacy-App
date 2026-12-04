@@ -17,7 +17,15 @@ import { CircleButton } from '@/components/CircleButton';
 import { ProductVisual } from '@/components/ProductVisual';
 import { useApp } from '@/context/AppContext';
 import { formatMoney } from '@/lib/format';
-import { loadCatalog, loadCategories, loadStrengths, loadStores, loadSuggestions } from '@/lib/api';
+import {
+  loadCatalog,
+  loadCategories,
+  loadCompanies,
+  loadStrengths,
+  loadStores,
+  loadSuggestions,
+  lookupProductByCode,
+} from '@/lib/api';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { Pharmacy, Product, SearchSuggestion } from '@/types';
 
@@ -28,10 +36,13 @@ export default function SearchScreen() {
   const { refreshCatalog, selectedStoreId } = useApp();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
+  const [company, setCompany] = useState<string | null>(null);
+  const [barcode, setBarcode] = useState('');
   const [strength, setStrength] = useState('all');
   const [storeId, setStoreId] = useState(selectedStoreId ?? 'all');
   const [stock, setStock] = useState<StockFilter>('all');
   const [categories, setCategories] = useState<string[]>([]);
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [strengths, setStrengths] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [stores, setStores] = useState<Pharmacy[]>([]);
@@ -43,6 +54,9 @@ export default function SearchScreen() {
     useCallback(() => {
       void refreshCatalog();
       if (selectedStoreId) setStoreId(selectedStoreId);
+      void loadCompanies(selectedStoreId || undefined)
+        .then(setCompanies)
+        .catch(() => setCompanies([]));
     }, [refreshCatalog, selectedStoreId]),
   );
 
@@ -95,6 +109,7 @@ export default function SearchScreen() {
         q: query.trim() || undefined,
         storeId: storeId === 'all' ? undefined : storeId,
         category: category === 'all' ? undefined : category,
+        brand: company || undefined,
         strength: strength === 'all' ? undefined : strength,
         inStock: stock === 'all' ? undefined : stock === 'in',
       })
@@ -114,11 +129,25 @@ export default function SearchScreen() {
       cancel = true;
       clearTimeout(timer);
     };
-  }, [query, category, strength, storeId, stock]);
+  }, [query, category, company, strength, storeId, stock]);
+
+  const runBarcodeLookup = async () => {
+    const code = barcode.trim();
+    if (!code) return;
+    setStatus('loading');
+    try {
+      const product = await lookupProductByCode(code, storeId === 'all' ? selectedStoreId || undefined : storeId);
+      router.push(`/product/${product.id}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No medicine matched this code');
+      setStatus('error');
+    }
+  };
 
   const activeFilters = useMemo(() => {
     const chips: string[] = [];
     if (category !== 'all') chips.push(category);
+    if (company) chips.push(company);
     if (strength !== 'all') chips.push(strength);
     if (storeId !== 'all') {
       const store = stores.find((item) => item.id === storeId);
@@ -127,7 +156,7 @@ export default function SearchScreen() {
     if (stock === 'in') chips.push('In stock');
     if (stock === 'out') chips.push('Out of stock');
     return chips;
-  }, [category, strength, storeId, stock, stores]);
+  }, [category, company, strength, storeId, stock, stores]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
@@ -144,6 +173,23 @@ export default function SearchScreen() {
             style={styles.input}
           />
         </View>
+        <CircleButton icon="scan-outline" onPress={() => router.push('/scan')} />
+      </View>
+
+      <View style={[styles.searchBar, shadows.soft, styles.barcodeBar]}>
+        <Ionicons name="barcode-outline" size={18} color={colors.textSecondary} />
+        <TextInput
+          value={barcode}
+          onChangeText={setBarcode}
+          onSubmitEditing={() => void runBarcodeLookup()}
+          placeholder="Enter barcode / QR / SKU"
+          placeholderTextColor={colors.textMuted}
+          style={styles.input}
+          returnKeyType="search"
+        />
+        <Pressable onPress={() => void runBarcodeLookup()}>
+          <Text style={styles.lookupBtn}>Go</Text>
+        </Pressable>
       </View>
 
       {suggestions.length > 0 && query.trim() ? (
@@ -180,6 +226,24 @@ export default function SearchScreen() {
           />
         ))}
       </ScrollView>
+
+      {companies.length ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+        >
+          <FilterChip label="All companies" active={!company} onPress={() => setCompany(null)} />
+          {companies.map((item) => (
+            <FilterChip
+              key={item.id}
+              label={item.name}
+              active={company === item.name}
+              onPress={() => setCompany((prev) => (prev === item.name ? null : item.name))}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
 
       <ScrollView
         horizontal
@@ -311,6 +375,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     gap: 8,
+  },
+  barcodeBar: {
+    marginHorizontal: spacing.xl,
+    marginBottom: 8,
+    flex: 0,
+  },
+  lookupBtn: {
+    color: colors.accentDark,
+    fontWeight: '700',
   },
   input: {
     flex: 1,

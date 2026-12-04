@@ -38,11 +38,28 @@ export default function CheckoutScreen() {
     selectedPaymentId,
     setSelectedDeliveryId,
     setSelectedPaymentId,
+    selectStoreForCheckout,
+    preferCheckoutStoreId,
     placeOrder,
     quote,
     quoteError,
+    selectedStoreId,
     selectedStore,
     prescriptionNumber,
+    isAuthenticated,
+    beginCheckout,
+    nearbyStores,
+    nearbyMessage,
+    nearbyStatus,
+    refreshNearbyStores,
+    checkoutPlan,
+    confirmSplit,
+    setConfirmSplit,
+    pickupName,
+    pickupPhone,
+    setPickupName,
+    setPickupPhone,
+    user,
   } = useApp();
   const [processing, setProcessing] = useState(false);
   const [orderError, setOrderError] = useState('');
@@ -77,7 +94,42 @@ export default function CheckoutScreen() {
   const addressReady = !canDeliver || isAddressComplete(address);
   const selectedPayment = paymentMethods.find((method) => method.id === selectedPaymentId);
   const needsCardForm = selectedPayment ? isSimulatedCardPayment(selectedPayment) : false;
-  const quoteBlocking = Boolean(quoteError) || !quote;
+  const coverageBlocksCheckout =
+    nearbyStatus === 'loading' ||
+    ((nearbyStatus === 'unavailable' || nearbyStatus === 'error') && !quote);
+  const quoteBlocking =
+    Boolean(quoteError && !checkoutPlan?.split) ||
+    !quote ||
+    coverageBlocksCheckout ||
+    Boolean(checkoutPlan?.split && !confirmSplit);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      beginCheckout();
+      // RootNavigation switches to AuthNavigator; CheckoutResume reopens after re-auth.
+    }
+    // Do not clear pendingCheckout here — resume after sign-in depends on it.
+    // placeOrder / CheckoutResume clear it after a successful handoff.
+  }, [isAuthenticated, beginCheckout]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isPickup || !addressReady) return;
+    void refreshNearbyStores().catch(() => undefined);
+  }, [isAuthenticated, isPickup, addressReady, address?.id, address?.line, cartCount, refreshNearbyStores]);
+
+  useEffect(() => {
+    if (isPickup || nearbyStores.length === 0) return;
+    const stillValid = nearbyStores.some((store) => store.id === selectedStoreId);
+    if (stillValid) return;
+    const preferred = nearbyStores.find((store) => store.canFulfillAll) ?? nearbyStores[0];
+    if (!preferred) return;
+    if (preferred.canFulfillAll) {
+      void selectStoreForCheckout(preferred.id).catch(() => undefined);
+    } else {
+      // Keep multi-store cart lines; only mark preferred pharmacy for distance/ETA messaging.
+      preferCheckoutStoreId(preferred.id);
+    }
+  }, [isPickup, nearbyStores, selectedStoreId, selectStoreForCheckout, preferCheckoutStoreId]);
 
   useEffect(() => {
     if (!needsCardForm) return;
@@ -142,8 +194,24 @@ export default function CheckoutScreen() {
       );
       return;
     }
+    if (checkoutPlan?.split && !confirmSplit) {
+      setOrderError('Confirm the multi-store split before placing orders');
+      return;
+    }
+    if (isPickup) {
+      const hasName = Boolean(pickupName.trim() || user?.name?.trim());
+      const hasPhone = Boolean(pickupPhone.trim() || user?.phone?.trim());
+      if (!hasName || !hasPhone) {
+        setOrderError('Enter your name and phone for pickup');
+        return;
+      }
+    }
     if (quoteBlocking) {
-      setOrderError(quoteError || 'Wait for delivery charges to finish calculating');
+      setOrderError(
+        nearbyMessage ||
+          quoteError ||
+          'Wait for delivery charges to finish calculating',
+      );
       return;
     }
     if (needsCardForm && !cardReady) {
@@ -181,18 +249,40 @@ export default function CheckoutScreen() {
       >
         <Text style={styles.section}>{isPickup ? 'Pickup store' : 'Deliver to'}</Text>
         {isPickup ? (
-          <View style={[styles.card, shadows.soft]}>
-            <View style={styles.homeIcon}>
-              <Ionicons name="storefront" size={16} color={colors.accentDark} />
+          <>
+            <View style={[styles.card, shadows.soft]}>
+              <View style={styles.homeIcon}>
+                <Ionicons name="storefront" size={16} color={colors.accentDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>{selectedStore?.name ?? 'Selected pharmacy'}</Text>
+                <Text style={styles.cardMeta}>
+                  {selectedStore?.address ?? 'Store address'}
+                  {selectedStore?.openUntil ? ` · Open until ${selectedStore.openUntil}` : ''}
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>{selectedStore?.name ?? 'Selected pharmacy'}</Text>
-              <Text style={styles.cardMeta}>
-                {selectedStore?.address ?? 'Store address'}
-                {selectedStore?.openUntil ? ` · Open until ${selectedStore.openUntil}` : ''}
-              </Text>
+            <Text style={styles.section}>Pickup contact</Text>
+            <View style={[styles.card, shadows.soft, { flexDirection: 'column', alignItems: 'stretch' }]}>
+              <Text style={styles.cardMeta}>Name and phone for the pharmacy to verify pickup</Text>
+              <TextInput
+                value={pickupName}
+                onChangeText={setPickupName}
+                placeholder={user?.name?.trim() || 'Your name'}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                autoCapitalize="words"
+              />
+              <TextInput
+                value={pickupPhone}
+                onChangeText={setPickupPhone}
+                placeholder={user?.phone?.trim() || 'Phone number'}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+                keyboardType="phone-pad"
+              />
             </View>
-          </View>
+          </>
         ) : (
           <Pressable
             onPress={() =>
@@ -225,6 +315,73 @@ export default function CheckoutScreen() {
             <Text style={styles.change}>{canDeliver ? (addressReady ? 'Change' : 'Complete') : 'Add'}</Text>
           </Pressable>
         )}
+
+        {!isPickup && addressReady && canDeliver ? (
+          <>
+            <Text style={styles.section}>Nearby pharmacies that can deliver</Text>
+            {nearbyStatus === 'loading' ? <Text style={styles.cardMeta}>Checking coverage…</Text> : null}
+            {nearbyStatus === 'unavailable' ? (
+              <Text style={styles.warnMeta}>{nearbyMessage || 'No pharmacies deliver to this address.'}</Text>
+            ) : null}
+            {nearbyStatus === 'error' ? (
+              <Text style={styles.warnMeta}>{nearbyMessage || 'Coverage check failed.'}</Text>
+            ) : null}
+            {nearbyStatus === 'ready' && nearbyMessage ? (
+              <Text style={styles.cardMeta}>{nearbyMessage}</Text>
+            ) : null}
+            {nearbyStores.map((store) => {
+              const isSelected = store.id === selectedStoreId;
+              return (
+                <Pressable
+                  key={store.id}
+                  onPress={() => {
+                    if (store.canFulfillAll) {
+                      void selectStoreForCheckout(store.id).catch((error: unknown) => {
+                        setOrderError(
+                          error instanceof Error
+                            ? error.message
+                            : 'Could not switch to the selected pharmacy',
+                        );
+                      });
+                    } else {
+                      // Partial coverage: do not remap/drop other stores' lines.
+                      preferCheckoutStoreId(store.id);
+                    }
+                  }}
+                  style={[
+                    styles.card,
+                    shadows.soft,
+                    { flexDirection: 'column', alignItems: 'stretch' },
+                    isSelected && styles.storeSelected,
+                  ]}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.cardTitle}>{store.name}</Text>
+                    <Text style={styles.change}>
+                      {isSelected
+                        ? 'Selected'
+                        : store.distanceKm != null
+                          ? `${store.distanceKm} km`
+                          : 'Nearby'}
+                    </Text>
+                  </View>
+                  <Text style={styles.cardMeta}>
+                    Fee {formatMoney(store.deliveryFee)} · ETA ~{store.etaMinutes} min
+                    {store.openUntil ? ` · Open until ${store.openUntil}` : ''}
+                  </Text>
+                  {!store.canFulfillAll ? (
+                    <Text style={styles.warnMeta}>Some cart items may ship from another pharmacy</Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+            {nearbyStatus === 'unavailable' || nearbyStatus === 'error' ? (
+              <View style={{ gap: 8, marginBottom: spacing.md }}>
+                <PrimaryButton label="Retry coverage check" onPress={() => void refreshNearbyStores()} />
+              </View>
+            ) : null}
+          </>
+        ) : null}
 
         <Text style={styles.section}>Delivery</Text>
         <View style={styles.deliveryRow}>
@@ -261,6 +418,39 @@ export default function CheckoutScreen() {
           })}
         </View>
 
+        {checkoutPlan?.split ? (
+          <View style={[styles.card, shadows.soft, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+            <Text style={styles.cardTitle}>Split across pharmacies</Text>
+            <Text style={styles.cardMeta}>{checkoutPlan.message}</Text>
+            {checkoutPlan.stores.map((store) => (
+              <View key={store.storeId} style={styles.splitBlock}>
+                <Text style={styles.cardTitle}>{store.storeName}</Text>
+                {store.items.map((item) => (
+                  <Text key={item.productId} style={styles.cardMeta}>
+                    {item.quantity}× {item.name} · {formatMoney(item.lineTotal)}
+                  </Text>
+                ))}
+                <Text style={styles.cardMeta}>
+                  Delivery {formatMoney(store.deliveryCharge)} · ETA ~{store.etaMinutes} min · Store total{' '}
+                  {formatMoney(store.total)}
+                </Text>
+              </View>
+            ))}
+            <Text style={styles.cardTitle}>Combined {formatMoney(checkoutPlan.combinedTotal)}</Text>
+            <Pressable
+              onPress={() => setConfirmSplit(!confirmSplit)}
+              style={[styles.confirmRow, confirmSplit && styles.confirmOn]}
+            >
+              <Ionicons
+                name={confirmSplit ? 'checkbox' : 'square-outline'}
+                size={20}
+                color={confirmSplit ? colors.accentDark : colors.textSecondary}
+              />
+              <Text style={styles.cardMeta}>I confirm placing one order per pharmacy</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {quote?.requiresPrescription ? (
           <Text style={styles.cardMeta}>
             {prescriptionNumber
@@ -268,7 +458,7 @@ export default function CheckoutScreen() {
               : 'Prescription medicines need pharmacist verification before place order.'}
           </Text>
         ) : null}
-        {quoteError ? (
+        {quoteError && !checkoutPlan?.split ? (
           <Text style={styles.errorText}>
             {quoteError}
             {/outside working hours|currently closed|not accepting/i.test(quoteError)
@@ -640,5 +830,30 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: colors.text,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  storeSelected: {
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+  },
+  splitBlock: {
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: colors.backgroundAlt,
+  },
+  confirmOn: {
+    backgroundColor: colors.accentSoft,
   },
 });

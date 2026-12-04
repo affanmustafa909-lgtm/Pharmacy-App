@@ -1,12 +1,14 @@
 import { Haptics } from '@/lib/haptics';
 import { router } from '@/navigation/router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -30,15 +32,18 @@ import { ProductVisual } from '@/components/ProductVisual';
 import { useApp } from '@/context/AppContext';
 import {
   analyzeScannedImage,
+  lookupProductByCode,
   submitPrescription,
   toProduct,
   type MedicineAlternative,
   type ScanIdentifyResult,
 } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
+import { loadPendingPhoto, savePendingPhoto } from '@/lib/session';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 type Phase = 'permission' | 'aim' | 'reading' | 'analyzed';
+type UploadType = 'medicine_packaging' | 'prescription';
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
@@ -58,10 +63,14 @@ export default function ScanScreen() {
   const [ocrText, setOcrText] = useState('');
   const [medicineHint, setMedicineHint] = useState('');
   const [captureError, setCaptureError] = useState('');
+  const [uploadType, setUploadType] = useState<UploadType>('prescription');
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [scanFileName, setScanFileName] = useState('scan.jpg');
+  const [scanMimeType, setScanMimeType] = useState('image/jpeg');
   const analyzeSeq = useRef(0);
   const scanLine = useSharedValue(0);
 
-  const { selectedStoreId, setPrescriptionNumber } = useApp();
+  const { selectedStoreId, setPrescriptionNumber, isAuthenticated } = useApp();
   const scannedProduct = useMemo(() => {
     if (!identifyResult?.identified?.product) return null;
     return toProduct(identifyResult.identified.product);
@@ -76,8 +85,26 @@ export default function ScanScreen() {
       setPhase((prev) => (prev === 'permission' ? 'aim' : prev));
       return;
     }
+    // Any non-granted status shows the Allow-camera request UI.
     setPermission('denied');
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPendingPhoto().then((pending) => {
+        if (!pending?.imageUri) return;
+        setCapturedUri(pending.imageUri);
+        setScanFileName(pending.fileName || 'photo.jpg');
+        setScanMimeType(pending.mimeType || 'image/jpeg');
+        setUploadType(pending.uploadType);
+        if (pending.scannedText) setOcrText(pending.scannedText);
+        if (pending.medicineName) setMedicineHint(pending.medicineName);
+        setPhase('analyzed');
+        // Keep pending until successful pharmacist submit (or explicit Scan again).
+        // Clearing on restore made signed-in recovery one-shot and lost the photo on leave.
+      });
+    }, []),
+  );
 
   const requestPermission = async () => {
     const status = await Camera.requestCameraPermission();
@@ -119,6 +146,8 @@ export default function ScanScreen() {
 
     const seq = ++analyzeSeq.current;
     setCapturedUri(uri);
+    setScanFileName(fileName || 'scan.jpg');
+    setScanMimeType(mimeType || 'image/jpeg');
     setCaptureError('');
     setIdentifyResult(null);
     setIdentifyError('');
@@ -127,6 +156,14 @@ export default function ScanScreen() {
     setIdentifyLoading(true);
     setPhase('reading');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void savePendingPhoto({
+      imageUri: uri,
+      fileName: fileName || 'scan.jpg',
+      mimeType: mimeType || 'image/jpeg',
+      uploadType,
+      storeId: selectedStoreId,
+      phase: 'reading',
+    });
 
     void analyzeScannedImage({
       imageUri: uri,
@@ -141,6 +178,16 @@ export default function ScanScreen() {
         setIdentifyResult(payload);
         setProgress(100);
         setPhase('analyzed');
+        void savePendingPhoto({
+          imageUri: uri,
+          fileName: fileName || 'scan.jpg',
+          mimeType: mimeType || 'image/jpeg',
+          uploadType,
+          medicineName: payload.identified?.product.name || payload.ocr.medicineHint || undefined,
+          scannedText: payload.ocr.text,
+          storeId: selectedStoreId,
+          phase: 'analyzed',
+        });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       })
       .catch((error: unknown) => {
@@ -155,6 +202,17 @@ export default function ScanScreen() {
       .finally(() => {
         if (seq === analyzeSeq.current) setIdentifyLoading(false);
       });
+  };
+
+  const runBarcodeLookup = async () => {
+    const code = barcodeInput.trim();
+    if (!code) return;
+    try {
+      const product = await lookupProductByCode(code, selectedStoreId || undefined);
+      router.push(`/product/${product.id}`);
+    } catch (error: unknown) {
+      setCaptureError(error instanceof Error ? error.message : 'No medicine matched this code');
+    }
   };
 
   const renderAlt = (item: MedicineAlternative, index: number) => {
@@ -302,9 +360,39 @@ export default function ScanScreen() {
 
         {phase === 'aim' ? (
           <Animated.View entering={FadeIn} style={styles.hintWrap}>
+            <View style={styles.uploadTypeRow}>
+              <Pressable
+                onPress={() => setUploadType('prescription')}
+                style={[styles.uploadChip, uploadType === 'prescription' && styles.uploadChipOn]}
+              >
+                <Text style={styles.uploadChipText}>Prescription</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setUploadType('medicine_packaging')}
+                style={[styles.uploadChip, uploadType === 'medicine_packaging' && styles.uploadChipOn]}
+              >
+                <Text style={styles.uploadChipText}>Packaging</Text>
+              </Pressable>
+            </View>
+            <View style={styles.barcodeRow}>
+              <TextInput
+                value={barcodeInput}
+                onChangeText={setBarcodeInput}
+                onSubmitEditing={() => void runBarcodeLookup()}
+                placeholder="Barcode / SKU"
+                placeholderTextColor="rgba(255,255,255,0.7)"
+                style={styles.barcodeInput}
+                returnKeyType="search"
+              />
+              <Pressable onPress={() => void runBarcodeLookup()}>
+                <Text style={styles.barcodeGo}>Go</Text>
+              </Pressable>
+            </View>
             <View style={styles.hint}>
               <Ionicons name="document-text-outline" size={14} color="#fff" />
-              <Text style={styles.hintText}>Point at your prescription</Text>
+              <Text style={styles.hintText}>
+                Point at your {uploadType === 'prescription' ? 'prescription' : 'medicine packaging'}
+              </Text>
             </View>
           </Animated.View>
         ) : null}
@@ -458,21 +546,48 @@ export default function ScanScreen() {
                 setSendMsg('');
                 void submitPrescription({
                   storeId: selectedStoreId,
+                  uploadType,
                   imageUri: capturedUri,
+                  fileName: scanFileName,
+                  mimeType: scanMimeType,
                   scannedText: ocrText,
                   medicineName:
                     identifyResult?.identified?.product.name ||
                     medicineHint ||
                     identifyResult?.queryUsed ||
                     undefined,
+                  linkedProductId: identifyResult?.identified?.product.id,
+                  detectedDetails: {
+                    name:
+                      identifyResult?.identified?.product.name ||
+                      medicineHint ||
+                      undefined,
+                    strength: identifyResult?.identified?.strength || undefined,
+                    form: identifyResult?.identified?.dosageForm || undefined,
+                  },
                   customerNote: 'Uploaded from Hera scan',
                 })
                   .then((prescription) => {
                     setPrescriptionNumber(null);
+                    void savePendingPhoto(null);
                     setSendMsg(`${prescription.number} sent for pharmacist review.`);
                   })
-                  .catch((error: unknown) => {
-                    setSendMsg(error instanceof Error ? error.message : 'Could not send prescription');
+                  .catch(async (error: unknown) => {
+                    const message = error instanceof Error ? error.message : 'Could not send prescription';
+                    if (/sign in|auth/i.test(message) && capturedUri) {
+                      await savePendingPhoto({
+                        imageUri: capturedUri,
+                        fileName: scanFileName,
+                        mimeType: scanMimeType,
+                        uploadType,
+                        medicineName:
+                          identifyResult?.identified?.product.name || medicineHint || undefined,
+                        scannedText: ocrText,
+                        storeId: selectedStoreId,
+                        phase: 'analyzed',
+                      });
+                    }
+                    setSendMsg(message);
                   })
                   .finally(() => setSending(false));
               }}
@@ -495,6 +610,7 @@ export default function ScanScreen() {
               variant="outline"
               onPress={() => {
                 analyzeSeq.current += 1;
+                void savePendingPhoto(null);
                 setCapturedUri(null);
                 setProgress(0);
                 setSendMsg('');
@@ -587,6 +703,45 @@ const styles = StyleSheet.create({
   hintWrap: {
     alignItems: 'center',
     marginTop: spacing.md,
+    gap: 10,
+  },
+  uploadTypeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  uploadChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  uploadChipOn: {
+    backgroundColor: 'rgba(255,255,255,0.42)',
+  },
+  uploadChipText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  barcodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minWidth: 220,
+  },
+  barcodeInput: {
+    flex: 1,
+    color: '#fff',
+    fontSize: 13,
+    paddingVertical: 4,
+  },
+  barcodeGo: {
+    color: '#fff',
+    fontWeight: '700',
   },
   hint: {
     flexDirection: 'row',

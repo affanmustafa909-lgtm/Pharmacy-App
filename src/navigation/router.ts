@@ -136,10 +136,20 @@ function parse(path: string): Target {
     };
   }
   if (clean === '/sign-in' || clean === '/login' || clean === '/auth') {
-    return { kind: 'stack', name: 'SignIn' };
+    const returnTo = query.get('returnTo') === 'Checkout' ? ('Checkout' as const) : undefined;
+    return {
+      kind: 'stack',
+      name: 'SignIn',
+      params: returnTo ? { returnTo } : undefined,
+    };
   }
   if (clean === '/sign-up' || clean === '/register') {
-    return { kind: 'stack', name: 'SignUp' };
+    const returnTo = query.get('returnTo') === 'Checkout' ? ('Checkout' as const) : undefined;
+    return {
+      kind: 'stack',
+      name: 'SignUp',
+      params: returnTo ? { returnTo } : undefined,
+    };
   }
   if (clean === '/forgot-password' || clean === '/auth/forgot') {
     const email = query.get('email') || undefined;

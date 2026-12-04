@@ -34,7 +34,7 @@ export default function ReorderScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Reorder'>>();
   const orderNumber = route.params?.orderNumber ?? '';
   const focusSku = route.params?.sku;
-  const { selectedStoreId, setSelectedStoreId, cart, replaceCart } = useApp();
+  const { selectedStoreId, selectStoreForCheckout, cart, replaceCart } = useApp();
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -87,7 +87,7 @@ export default function ReorderScreen() {
     setError('');
     setMessage('');
     void buyAgain(orderNumber, storeId || undefined, focusSku)
-      .then((fresh) => {
+      .then(async (fresh) => {
         const bySku = new Map(fresh.lines.map((line) => [line.sku, line]));
         const approved = selectable
           .map((line) => bySku.get(line.sku))
@@ -97,8 +97,9 @@ export default function ReorderScreen() {
           setMessage('None of the selected items are available anymore. Review the list.');
           return;
         }
+        // Await catalog switch before replaceCart so remap of the old cart cannot overwrite reorder lines.
         if (fresh.storeId && fresh.storeId !== selectedStoreId) {
-          setSelectedStoreId(fresh.storeId);
+          await selectStoreForCheckout(fresh.storeId).catch(() => undefined);
         }
         const sameStore = !selectedStoreId || selectedStoreId === fresh.storeId;
         const merged = sameStore

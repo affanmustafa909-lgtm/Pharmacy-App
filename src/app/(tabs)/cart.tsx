@@ -37,6 +37,8 @@ export default function CartScreen() {
     catalogStatus,
     catalogError,
     refreshCatalog,
+    beginCheckout,
+    isAuthenticated,
   } = useApp();
   const [code, setCode] = useState(activePromo?.code ?? '');
   const [promoError, setPromoError] = useState('');
@@ -161,7 +163,14 @@ export default function CartScreen() {
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 72 }]}>
           <PrimaryButton
             label={`Checkout · ${formatMoney(total)}`}
-            onPress={() => router.push('/checkout')}
+            onPress={() => {
+              const next = beginCheckout();
+              if (next === 'auth' || !isAuthenticated) {
+                // AuthNavigator remounts via session/authStatus — do not push SignIn onto Main.
+                return;
+              }
+              router.push('/checkout');
+            }}
           />
         </View>
       ) : null}

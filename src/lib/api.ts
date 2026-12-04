@@ -42,6 +42,22 @@ const CUSTOMER_TOKEN_SERVICE = 'hera.pharmacy.customer-auth';
 /** Legacy AsyncStorage key used by remote session helpers before Keychain. */
 const LEGACY_TOKEN_KEY = 'hera.customer.token';
 
+type SessionInvalidatedListener = () => void;
+let sessionInvalidatedListener: SessionInvalidatedListener | null = null;
+
+/** AppContext registers this so a mid-session 401 flips React authState to signedOut. */
+export function setSessionInvalidatedListener(listener: SessionInvalidatedListener | null) {
+  sessionInvalidatedListener = listener;
+}
+
+function notifySessionInvalidated() {
+  try {
+    sessionInvalidatedListener?.();
+  } catch {
+    // Listener failures must not mask the original 401.
+  }
+}
+
 function customerTokenSetOptions() {
   return Platform.OS === 'android'
     ? {
@@ -179,6 +195,7 @@ async function request(path: string, init: RequestInit = {}, timeoutMs = 20000) 
         error.code = code;
         if (response.status === 401 && requestToken && token === requestToken) {
           await clearCustomerSession();
+          notifySessionInvalidated();
         }
         throw error;
       }
@@ -501,6 +518,8 @@ export async function loadCatalog(query?: {
   q?: string;
   storeId?: string;
   category?: string;
+  brand?: string;
+  companyId?: string;
   strength?: string;
   inStock?: boolean;
 }) {
@@ -508,6 +527,8 @@ export async function loadCatalog(query?: {
   if (query?.q) params.set('q', query.q);
   if (query?.storeId) params.set('storeId', query.storeId);
   if (query?.category) params.set('category', query.category);
+  if (query?.brand) params.set('brand', query.brand);
+  if (query?.companyId) params.set('companyId', query.companyId);
   if (query?.strength) params.set('strength', query.strength);
   if (query?.inStock != null) params.set('inStock', String(query.inStock));
   const suffix = params.toString() ? `?${params}` : '';
@@ -753,18 +774,24 @@ export async function loadPrescriptions(): Promise<Prescription[]> {
 
 export async function submitPrescription(input: {
   storeId: string;
+  uploadType?: 'medicine_packaging' | 'prescription';
   scannedText?: string;
   customerNote?: string;
   medicineName?: string;
+  linkedProductId?: string;
+  detectedDetails?: import('../types').DetectedMedicine;
   imageUri: string;
   fileName?: string;
   mimeType?: string;
 }) {
   const form = new FormData();
   form.append('storeId', input.storeId);
+  form.append('uploadType', input.uploadType || 'prescription');
   if (input.scannedText) form.append('scannedText', input.scannedText);
   if (input.customerNote) form.append('customerNote', input.customerNote);
   if (input.medicineName) form.append('medicineName', input.medicineName);
+  if (input.linkedProductId) form.append('linkedProductId', input.linkedProductId);
+  if (input.detectedDetails) form.append('detectedDetails', JSON.stringify(input.detectedDetails));
   form.append('image', {
     uri: input.imageUri,
     name: input.fileName || 'prescription.jpg',
@@ -776,9 +803,17 @@ export async function submitPrescription(input: {
   return payload.prescription;
 }
 
-export async function replacePrescriptionImage(number: string, input: { imageUri: string; scannedText?: string }) {
+export async function replacePrescriptionImage(
+  number: string,
+  input: {
+    imageUri: string;
+    scannedText?: string;
+    detectedDetails?: import('../types').DetectedMedicine;
+  },
+) {
   const form = new FormData();
   if (input.scannedText) form.append('scannedText', input.scannedText);
+  if (input.detectedDetails) form.append('detectedDetails', JSON.stringify(input.detectedDetails));
   form.append('image', {
     uri: input.imageUri,
     name: 'prescription.jpg',
@@ -958,6 +993,7 @@ export async function loadOrderByNumber(number: string) {
   return request(`/orders/${encodeURIComponent(number)}`) as Promise<{
     id: string;
     status: string;
+    paymentStatus?: string;
     total: number;
     discount: number;
     deliveryType: 'standard' | 'express' | 'pickup';
@@ -972,6 +1008,11 @@ export async function loadOrderByNumber(number: string) {
     serviceCharge: number;
     bfpCharge: number;
     itemCount: number;
+    riderName?: string | null;
+    riderPhone?: string | null;
+    waitingForRider?: boolean;
+    deliveryDistanceKm?: number | null;
+    activities?: { label: string; detail: string; actor: string; at: string }[];
     items?: {
       productId?: string | null;
       name: string;
@@ -980,7 +1021,7 @@ export async function loadOrderByNumber(number: string) {
       quantity: number;
       lineTotal: number;
     }[];
-    steps: { id: string; title: string; completed: boolean }[];
+    steps: { id: string; title: string; completed: boolean; timeLabel?: string }[];
   }>;
 }
 
@@ -1223,6 +1264,7 @@ export async function placeCustomerOrder(input: {
       /sign in again|sign in required/i.test(apiError.message || '');
     if (needsFreshSession) {
       await clearCustomerSession();
+      notifySessionInvalidated();
       throw new Error('Sign in required. Please sign in again to place your order.') as ApiError;
     }
     throw error;
@@ -1283,4 +1325,220 @@ export async function sendOrderMessage(number: string, body: string) {
     body: JSON.stringify({ body }),
   })) as { message: OrderChatMessage };
   return payload.message;
+}
+
+export async function loadCompanies(storeId?: string): Promise<{ id: string; name: string }[]> {
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/catalog/companies${suffix}`)) as {
+    items?: { id: string; name: string }[];
+    companies?: string[];
+  };
+  if (payload.items?.length) return payload.items;
+  return (payload.companies || []).map((name) => ({ id: name, name }));
+}
+
+/** Lookup medicine by barcode, QR payload, or SKU. */
+export async function lookupProductByCode(code: string, storeId?: string) {
+  const params = new URLSearchParams({ code: code.trim() });
+  if (storeId) params.set('storeId', storeId);
+  const payload = (await request(`/catalog/lookup?${params}`)) as { product: CatalogProduct };
+  return toProduct(payload.product, 0);
+}
+
+export async function identifyMedicinePhoto(input: {
+  scannedText?: string;
+  hintName?: string;
+  storeId?: string;
+}) {
+  return request('/prescriptions/identify', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{
+    detected: import('../types').DetectedMedicine;
+    matches: import('../types').CatalogPhotoMatch[];
+    multiple: boolean;
+    unclear: boolean;
+  }>;
+}
+
+/** Same-formula alternatives for a known catalog product. */
+export async function loadProductAlternatives(productId: string, storeId?: string, preferExact = false) {
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  if (preferExact) params.set('exact', '1');
+  const qs = params.toString();
+  return request(
+    `/catalog/products/${encodeURIComponent(productId)}/alternatives${qs ? `?${qs}` : ''}`,
+  ) as Promise<import('../types').MedicineIdentifyResult>;
+}
+
+/** Identify medicine from typed / OCR text and return same-formula alternatives. */
+export async function identifyMedicineScan(input: {
+  productId?: string;
+  query?: string;
+  scannedText?: string;
+  storeId?: string;
+  preferExact?: boolean;
+}) {
+  return request('/catalog/scan/identify', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<import('../types').MedicineIdentifyResult>;
+}
+
+/**
+ * OCR a packaging / label photo, then return identified medicine + same-formula alternatives.
+ * Uses a longer timeout because Tesseract OCR can be slow on first run.
+ */
+export async function analyzeMedicineScan(input: {
+  imageUri: string;
+  fileName?: string;
+  mimeType?: string;
+  storeId?: string;
+}) {
+  const form = new FormData();
+  if (input.storeId) form.append('storeId', input.storeId);
+  form.append('image', {
+    uri: input.imageUri,
+    name: input.fileName || 'scan.jpg',
+    type: input.mimeType || 'image/jpeg',
+  } as unknown as Blob);
+  return request('/catalog/scan/analyze', { method: 'POST', body: form }, 60000) as Promise<
+    import('../types').MedicineIdentifyResult
+  >;
+}
+
+export async function matchMedicinePhoto(input: {
+  storeId?: string;
+  detected: import('../types').DetectedMedicine;
+}) {
+  return request('/prescriptions/match', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{
+    detected: import('../types').DetectedMedicine;
+    matches: import('../types').CatalogPhotoMatch[];
+    multiple: boolean;
+    unmatched: boolean;
+    primary: import('../types').CatalogPhotoMatch | null;
+    otherStores: {
+      productId: string;
+      storeId: string;
+      storeName: string;
+      address: string;
+      openUntil: string;
+      sku: string;
+      name: string;
+      price: number;
+      stock: number;
+      inStock: boolean;
+      rxRequired: boolean;
+    }[];
+  }>;
+}
+
+export async function loadNearbyStores(input: {
+  address: Partial<Address>;
+  deliveryType?: 'standard' | 'express' | 'pickup';
+  skus?: { sku: string; quantity: number }[];
+}) {
+  const lat = input.address.lat ?? input.address.latitude ?? null;
+  const lng = input.address.lng ?? input.address.longitude ?? null;
+  return request('/orders/nearby-stores', {
+    method: 'POST',
+    body: JSON.stringify({
+      addressId: input.address.id,
+      deliveryType: input.deliveryType,
+      skus: input.skus,
+      address: {
+        label: input.address.label,
+        recipientName: input.address.recipientName,
+        phone: input.address.phone,
+        houseNo: input.address.houseNo,
+        street: input.address.street,
+        area: input.address.area ?? input.address.subCity,
+        city: input.address.city,
+        landmark: input.address.landmark,
+        deliveryInstructions: input.address.deliveryInstructions,
+        line: input.address.line,
+        lat,
+        lng,
+      },
+    }),
+  }) as Promise<{
+    address: Partial<Address>;
+    stores: import('../types').NearbyStoreOption[];
+    message: string | null;
+  }>;
+}
+
+export async function planCheckout(input: {
+  deliveryType: 'standard' | 'express' | 'pickup';
+  items: { productId: string; quantity: number }[];
+  promoCode?: string;
+  prescriptionNumber?: string;
+  addressId?: string;
+}) {
+  return request('/orders/plan', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{
+    split: boolean;
+    stores: import('../types').CheckoutPlanStore[];
+    combinedTotal: number;
+    message: string | null;
+  }>;
+}
+
+export async function placeCheckout(input: {
+  deliveryType: 'standard' | 'express' | 'pickup';
+  paymentLabel: string;
+  paymentStatus?: 'paid' | 'unpaid';
+  paymentTransactionId?: string;
+  items: { productId: string; quantity: number }[];
+  idempotencyKey: string;
+  confirmSplit?: boolean;
+  promoCode?: string;
+  prescriptionNumber?: string;
+  addressId?: string;
+  address?: Partial<Address>;
+  pickupContact?: { recipientName: string; phone: string };
+  recipientName?: string;
+  recipientPhone?: string;
+  addressLine?: string;
+}) {
+  return request('/orders/checkout', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{
+    checkoutGroupId: string;
+    combinedTotal: number;
+    reused: boolean;
+    transactionId?: string | null;
+    paymentStatus?: string;
+    paymentLabel?: string;
+    orders: {
+      id: string;
+      storeId: string;
+      storeName: string;
+      total: number;
+      productSubtotal?: number;
+      deliveryCharge?: number;
+      serviceCharge?: number;
+      bfpCharge?: number;
+      discount?: number;
+      paymentStatus?: string;
+      paymentLabel?: string;
+      transactionId?: string | null;
+      itemCount: number;
+      deliveryType: string;
+      recipientName: string;
+      recipientPhone: string;
+      addressLine: string;
+      riderName?: string | null;
+      riderPhone?: string | null;
+    }[];
+  }>;
 }

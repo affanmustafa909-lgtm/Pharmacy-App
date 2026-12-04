@@ -1,7 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -91,8 +91,65 @@ function AuthNavigator() {
   );
 }
 
+function CheckoutResume() {
+  const { authStatus, pendingCheckout, clearPendingCheckout, selectStoreForCheckout } = useApp();
+  const selectRef = useRef(selectStoreForCheckout);
+  const clearRef = useRef(clearPendingCheckout);
+  const inFlightRef = useRef(false);
+  selectRef.current = selectStoreForCheckout;
+  clearRef.current = clearPendingCheckout;
+
+  useEffect(() => {
+    if (authStatus !== 'signedIn') {
+      inFlightRef.current = false;
+      return;
+    }
+    if (pendingCheckout?.action !== 'checkout') return;
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    const pending = pendingCheckout;
+
+    const finish = (navigated: boolean) => {
+      if (navigated) {
+        clearRef.current();
+        return;
+      }
+      // Allow a later retry if navigation was not ready yet.
+      inFlightRef.current = false;
+    };
+
+    const run = async () => {
+      try {
+        if (pending.storeId) {
+          await selectRef.current(pending.storeId).catch(() => undefined);
+        }
+        if (navigationRef.isReady()) {
+          navigationRef.navigate('Checkout');
+          finish(true);
+          return;
+        }
+        setTimeout(() => {
+          if (navigationRef.isReady()) {
+            navigationRef.navigate('Checkout');
+            finish(true);
+          } else {
+            finish(false);
+          }
+        }, 80);
+      } catch {
+        finish(false);
+      }
+    };
+    void run();
+  }, [authStatus, pendingCheckout]);
+
+  return null;
+}
+
 function MainNavigator() {
   return (
+    <>
+      <CheckoutResume />
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
@@ -154,11 +211,12 @@ function MainNavigator() {
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
       <Stack.Screen name="Receipt" component={ReceiptScreen} />
     </Stack.Navigator>
+    </>
   );
 }
 
 function RootNavigation() {
-  const { authStatus, user } = useApp();
+  const { authStatus, isAuthenticated, user } = useApp();
 
   if (authStatus === 'unknown') {
     return (
@@ -169,10 +227,11 @@ function RootNavigation() {
     );
   }
 
-  const signedIn = authStatus === 'signedIn';
+  // Gate on isAuthenticated (token + user), not authStatus alone, so soft/401 sessions reach Auth.
+  const signedIn = isAuthenticated;
 
   return (
-    <NavigationContainer ref={navigationRef} key={`${authStatus}-${user?.role ?? 'guest'}`}>
+    <NavigationContainer ref={navigationRef} key={`${signedIn ? 'in' : 'out'}-${user?.role ?? 'guest'}`}>
       {!signedIn ? <AuthNavigator /> : <MainNavigator />}
     </NavigationContainer>
   );
