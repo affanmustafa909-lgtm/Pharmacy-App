@@ -22,6 +22,7 @@ export type RootStackParamList = {
   TrackOrder: { orderNumber?: string; orderId?: string } | undefined;
   OrderChat: { orderNumber: string };
   Pharmacies: undefined;
+  StoreDetail: { storeId: string };
   Reminders: undefined;
   Addresses:
     | {

@@ -62,7 +62,11 @@ export default function SearchScreen() {
 
   useEffect(() => {
     let cancel = false;
-    void Promise.all([loadCategories(), loadStores(), loadStrengths(selectedStoreId || undefined)])
+    void Promise.all([
+      loadCategories(selectedStoreId || undefined),
+      loadStores(),
+      loadStrengths(selectedStoreId || undefined),
+    ])
       .then(([nextCategories, nextStores, nextStrengths]) => {
         if (cancel) return;
         setCategories(nextCategories);
@@ -323,6 +327,7 @@ export default function SearchScreen() {
                 {item.inStock ? '' : ' · Out of stock'}
                 {item.rxRequired ? ' · Rx' : ''}
               </Text>
+              {item.storeName ? <Text style={styles.meta}>{item.storeName}</Text> : null}
               <Text style={styles.price}>{formatMoney(item.price)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

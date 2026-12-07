@@ -310,14 +310,32 @@ export type BuyAgainResult = {
   lines: BuyAgainLine[];
 };
 
+export type PharmacyWeeklyHours = Record<string, { open: string; close: string } | null>;
+
 export type Pharmacy = {
   id: string;
   name: string;
   distance: string;
+  deliveryDistanceKm?: number | null;
   openUntil: string;
   rating: number;
   address: string;
+  city?: string;
+  country?: string;
+  deliveryCities?: string[];
+  maxDeliveryDistanceKm?: number | null;
+  phone?: string;
   pharmacist?: string;
+  mapLat?: number | null;
+  mapLng?: number | null;
+  weeklyHours?: PharmacyWeeklyHours;
+  closedDays?: string[];
+  status?: string;
+  isOpen?: boolean;
+  acceptingOrders?: boolean;
+  available?: boolean;
+  orderEligible?: boolean;
+  orderEligibilityReason?: string | null;
 };
 
 export type SearchSuggestion = {

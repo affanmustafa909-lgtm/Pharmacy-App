@@ -543,8 +543,11 @@ export async function loadSuggestions(q: string): Promise<SearchSuggestion[]> {
   return payload.suggestions;
 }
 
-export async function loadCategories(): Promise<string[]> {
-  const payload = (await request('/catalog/categories')) as { categories: string[] };
+export async function loadCategories(storeId?: string): Promise<string[]> {
+  const params = new URLSearchParams();
+  if (storeId) params.set('storeId', storeId);
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/catalog/categories${suffix}`)) as { categories: string[] };
   return payload.categories.filter(Boolean);
 }
 
@@ -575,26 +578,113 @@ export async function notifyBackInStock(productId: string) {
   }) as Promise<{ id: string; active: boolean }>;
 }
 
-export async function loadStores(): Promise<Pharmacy[]> {
-  const payload = (await request('/catalog/stores')) as {
-    stores: {
-      id: string;
-      name: string;
-      address: string;
-      openUntil: string;
-      rating: number;
-      pharmacist?: string;
-    }[];
-  };
-  return payload.stores.map((store) => ({
+function formatStoreDistanceKm(km: number | null | undefined): string {
+  if (km == null || !Number.isFinite(km)) return '';
+  if (km < 1) return `${Math.max(1, Math.round(km * 1000))} m`;
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+}
+
+type CatalogStorePayload = {
+  id: string;
+  name: string;
+  address: string;
+  city?: string;
+  country?: string;
+  deliveryCities?: string[];
+  maxDeliveryDistanceKm?: number | null;
+  openUntil: string;
+  rating: number;
+  phone?: string;
+  pharmacist?: string;
+  mapLat?: number | null;
+  mapLng?: number | null;
+  weeklyHours?: Record<string, { open: string; close: string } | null>;
+  closedDays?: string[];
+  status?: string;
+  isOpen?: boolean;
+  acceptingOrders?: boolean;
+  deliveryDistanceKm?: number | null;
+  available?: boolean;
+  orderEligible?: boolean;
+  orderEligibilityReason?: string | null;
+};
+
+function toPharmacy(store: CatalogStorePayload): Pharmacy {
+  const distance = formatStoreDistanceKm(store.deliveryDistanceKm);
+  return {
     id: store.id,
     name: store.name,
-    distance: 'Nearby',
+    distance,
+    deliveryDistanceKm: store.deliveryDistanceKm ?? null,
     openUntil: store.openUntil,
     rating: store.rating,
     address: store.address,
+    city: store.city,
+    country: store.country,
+    deliveryCities: Array.isArray(store.deliveryCities) ? store.deliveryCities : [],
+    maxDeliveryDistanceKm: store.maxDeliveryDistanceKm ?? null,
+    phone: store.phone,
     pharmacist: store.pharmacist,
-  }));
+    mapLat: store.mapLat ?? null,
+    mapLng: store.mapLng ?? null,
+    weeklyHours: store.weeklyHours ?? {},
+    closedDays: Array.isArray(store.closedDays) ? store.closedDays : [],
+    status: store.status,
+    isOpen: store.isOpen,
+    acceptingOrders: store.acceptingOrders,
+    available: store.available,
+    orderEligible: store.orderEligible,
+    orderEligibilityReason: store.orderEligibilityReason ?? null,
+  };
+}
+
+export async function loadStores(query?: {
+  addressId?: string;
+  lat?: number;
+  lng?: number;
+  city?: string;
+  country?: string;
+  q?: string;
+  sort?: 'auto' | 'distance' | 'name' | 'rating';
+  openOnly?: boolean;
+}): Promise<Pharmacy[]> {
+  const params = new URLSearchParams();
+  if (query?.addressId) params.set('addressId', query.addressId);
+  if (query?.lat != null && Number.isFinite(query.lat)) params.set('lat', String(query.lat));
+  if (query?.lng != null && Number.isFinite(query.lng)) params.set('lng', String(query.lng));
+  if (query?.city?.trim()) params.set('city', query.city.trim());
+  if (query?.country?.trim()) params.set('country', query.country.trim());
+  if (query?.q?.trim()) params.set('q', query.q.trim());
+  if (query?.sort) params.set('sort', query.sort);
+  if (query?.openOnly) params.set('openOnly', '1');
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/catalog/stores${suffix}`)) as {
+    stores: CatalogStorePayload[];
+  };
+  return payload.stores.map(toPharmacy);
+}
+
+export async function loadStore(
+  storeId: string,
+  query?: {
+    addressId?: string;
+    lat?: number;
+    lng?: number;
+    city?: string;
+    country?: string;
+  },
+): Promise<Pharmacy> {
+  const params = new URLSearchParams();
+  if (query?.addressId) params.set('addressId', query.addressId);
+  if (query?.lat != null && Number.isFinite(query.lat)) params.set('lat', String(query.lat));
+  if (query?.lng != null && Number.isFinite(query.lng)) params.set('lng', String(query.lng));
+  if (query?.city?.trim()) params.set('city', query.city.trim());
+  if (query?.country?.trim()) params.set('country', query.country.trim());
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/catalog/stores/${encodeURIComponent(storeId)}${suffix}`)) as {
+    store: CatalogStorePayload;
+  };
+  return toPharmacy(payload.store);
 }
 
 export async function loadReminders(): Promise<Reminder[]> {

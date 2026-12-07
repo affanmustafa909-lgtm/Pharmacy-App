@@ -39,6 +39,8 @@ export default function CartScreen() {
     refreshCatalog,
     beginCheckout,
     isAuthenticated,
+    selectedStore,
+    selectedStoreId,
   } = useApp();
   const [code, setCode] = useState(activePromo?.code ?? '');
   const [promoError, setPromoError] = useState('');
@@ -79,9 +81,48 @@ export default function CartScreen() {
           <>
             {storeSwitchMessage ? <Text style={styles.emptyBody}>{storeSwitchMessage}</Text> : null}
             {quoteError ? <Text style={styles.emptyBody}>{quoteError}</Text> : null}
+            <View style={[styles.selectedStoreBanner, shadows.soft]}>
+              <Ionicons name="storefront-outline" size={16} color={colors.accentDark} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.selectedStoreLabel}>Selected shopping store</Text>
+                <Text style={styles.selectedStoreName}>
+                  {selectedStore?.name ||
+                    (selectedStoreId ? 'Selected store loading…' : 'No store selected yet')}
+                </Text>
+              </View>
+              <Pressable onPress={() => router.push('/pharmacies')}>
+                <Text style={styles.changeStore}>Browse</Text>
+              </Pressable>
+            </View>
+            {(() => {
+              const storeNames = Array.from(
+                new Set(
+                  cart
+                    .map((item) => getProduct(item.productId)?.storeName)
+                    .filter((name): name is string => Boolean(name)),
+                ),
+              );
+              return storeNames.length > 1 ? (
+                <Text style={styles.emptyBody}>
+                  Multi-store cart · {storeNames.join(' · ')}. Checkout can split across pharmacies
+                  when needed. Items are never silently deleted.
+                </Text>
+              ) : storeNames.length === 1 ? (
+                <Text style={styles.emptyBody}>Cart items from {storeNames[0]}.</Text>
+              ) : null;
+            })()}
             {cart.map((item) => {
               const product = getProduct(item.productId);
-              if (!product) return null;
+              if (!product) {
+                return (
+                  <View key={item.productId} style={styles.missingCard}>
+                    <Text style={styles.emptyTitle}>Loading item…</Text>
+                    <Text style={styles.emptyBody}>
+                      Keeping this line in your cart while product details refresh.
+                    </Text>
+                  </View>
+                );
+              }
               return (
                 <CartItemCard
                   key={item.productId}
@@ -179,6 +220,13 @@ export default function CartScreen() {
 }
 
 const styles = StyleSheet.create({
+  missingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    gap: 4,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -216,6 +264,30 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: 12,
     textAlign: 'center',
+  },
+  selectedStoreBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.md,
+  },
+  selectedStoreLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  selectedStoreName: {
+    color: colors.text,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  changeStore: {
+    color: colors.accentDark,
+    fontWeight: '700',
+    fontSize: 13,
   },
   promo: {
     marginTop: spacing.sm,

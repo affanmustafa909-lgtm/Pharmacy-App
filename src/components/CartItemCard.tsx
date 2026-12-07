@@ -20,6 +20,7 @@ export function CartItemCard({ product, quantity, onChangeQuantity }: Props) {
       <View style={styles.info}>
         <Text style={styles.name}>{product.name}</Text>
         <Text style={styles.meta}>{product.unitLabel}</Text>
+        {product.storeName ? <Text style={styles.store}>{product.storeName}</Text> : null}
         <View style={styles.bottom}>
           <Text style={styles.price}>{formatMoney(product.price * quantity)}</Text>
           <QuantityStepper value={quantity} onChange={onChangeQuantity} min={0} />
@@ -55,6 +56,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  store: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accentDark,
   },
   bottom: {
     marginTop: spacing.sm,

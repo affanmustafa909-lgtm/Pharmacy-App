@@ -23,6 +23,7 @@ import MyReviewsScreen from '@/app/my-reviews';
 import OrdersScreen from '@/app/orders';
 import PharmaciesScreen from '@/app/pharmacies';
 import PharmacistChatScreen from '@/app/pharmacist-chat';
+import StoreDetailScreen from '@/app/store/[id]';
 import PrescriptionsScreen from '@/app/prescriptions';
 import ProductScreen from '@/app/product/[id]';
 import ReceiptScreen from '@/app/receipt';
@@ -193,6 +194,11 @@ function MainNavigator() {
         options={{ animation: 'slide_from_right', animationDuration: 340 }}
       />
       <Stack.Screen name="Pharmacies" component={PharmaciesScreen} />
+      <Stack.Screen
+        name="StoreDetail"
+        component={StoreDetailScreen}
+        options={{ animation: 'slide_from_right', animationDuration: 340 }}
+      />
       <Stack.Screen name="Reminders" component={RemindersScreen} />
       <Stack.Screen name="Prescriptions" component={PrescriptionsScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />

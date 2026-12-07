@@ -29,7 +29,7 @@ type Props = {
 };
 
 export function ProductCard({ product, width = 270 }: Props) {
-  const { favorites, cart, addToCart, toggleFavorite } = useApp();
+  const { favorites, cart, addProductToCart, toggleFavorite } = useApp();
   const liked = favorites.includes(product.id);
   const inCart = cart.some((item) => item.productId === product.id);
   const addScale = useSharedValue(1);
@@ -107,7 +107,7 @@ export function ProductCard({ product, width = 270 }: Props) {
 
       <Pressable
         onPress={() => {
-          addToCart(product.id);
+          addProductToCart(product);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           addScale.value = withSequence(
             withSpring(0.85, { damping: 12 }),

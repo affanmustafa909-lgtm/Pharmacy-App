@@ -27,7 +27,8 @@ android {
         versionCode 1
         versionName "1.0"
         // false = load embedded bundle (stable on device). true = Metro Fast Refresh.
-        buildConfigField "boolean", "HERA_USE_METRO", "true"
+        // Store Module debug APK: embed latest JS so Huawei install is self-contained.
+        buildConfigField "boolean", "HERA_USE_METRO", "false"
 
         externalNativeBuild {
             cmake {
@@ -40,7 +41,8 @@ android {
     externalNativeBuild {
         cmake {
             path "src/main/jni/CMakeLists.txt"
-            buildStagingDirectory "D:/cxx"
+            // Keep native staging on E: (this workstation has no D: drive).
+            buildStagingDirectory "E:/cxx"
         }
     }
     signingConfigs {

@@ -74,6 +74,14 @@ function parse(path: string): Target {
     return { kind: 'stack', name: 'OrderChat', params: { orderNumber } };
   }
   if (clean === '/pharmacies') return { kind: 'stack', name: 'Pharmacies' };
+  const storeDetail = clean.match(/^\/(?:pharmacies|store)\/([^/]+)$/);
+  if (storeDetail) {
+    return {
+      kind: 'stack',
+      name: 'StoreDetail',
+      params: { storeId: decodeURIComponent(storeDetail[1]) },
+    };
+  }
   if (clean === '/reminders') return { kind: 'stack', name: 'Reminders' };
   if (clean === '/addresses/map' || clean.startsWith('/addresses/map/')) {
     const latitude = query.get('latitude');

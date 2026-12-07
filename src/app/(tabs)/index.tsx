@@ -74,9 +74,20 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.userName}>{displayName}</Text>
-              <Pressable style={styles.locationRow} onPress={() => router.push('/pharmacies')}>
+              <Pressable
+                style={styles.locationRow}
+                onPress={() =>
+                  selectedStore?.id
+                    ? router.push(`/store/${encodeURIComponent(selectedStore.id)}`)
+                    : router.push('/pharmacies')
+                }
+              >
                 <Ionicons name="storefront" size={13} color={colors.text} />
-                <Text style={styles.location}>{locationLabel}</Text>
+                <Text style={styles.location}>
+                  {selectedStore?.name
+                    ? `Shopping at ${selectedStore.name}`
+                    : locationLabel}
+                </Text>
               </Pressable>
             </View>
             <CircleButton
