@@ -11,7 +11,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, radii, shadows } from '@/theme';
 
 type Props = {
   title: string;
@@ -26,9 +26,9 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
   return (
     <View style={styles.screen}>
       <LinearGradient
-        colors={['#E8F6F3', colors.background, '#E7E4DE']}
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
+        colors={['#E2F5F0', '#F8FCFB', '#FFFFFF']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
       <KeyboardAvoidingView
@@ -40,17 +40,23 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
           contentContainerStyle={[
             styles.content,
             {
-              paddingTop: Math.max(insets.top, 16) + 24,
-              paddingBottom: Math.max(insets.bottom, 16) + 28,
+              paddingTop: Math.max(insets.top, 16) + 18,
+              paddingBottom: Math.max(insets.bottom, 16) + 24,
             },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.duration(420)} style={styles.brandBlock}>
+            <View style={styles.brandMark}>
+              <Text style={styles.brandMarkText}>H</Text>
+            </View>
             <Text style={styles.brand}>Hera</Text>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
+            <Text style={styles.brandCaption}>PHARMACY & HEALTHCARE</Text>
+            <View style={styles.heading}>
+              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.subtitle}>{subtitle}</Text>
+            </View>
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(90).duration(420)} style={styles.body}>
@@ -69,29 +75,76 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.xl,
     justifyContent: 'center',
-    gap: spacing.xxl,
+    gap: spacing.xl,
   },
-  brandBlock: { gap: 10 },
+  brandBlock: {
+    alignItems: 'flex-start',
+    gap: 5,
+  },
+  brandMark: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 5,
+    ...shadows.soft,
+  },
+  brandMarkText: {
+    color: '#FFFFFF',
+    fontSize: 27,
+    fontWeight: '800',
+  },
   brand: {
     ...typography.hero,
-    fontSize: 42,
-    lineHeight: 46,
-    color: colors.text,
+    fontSize: 34,
+    lineHeight: 40,
+    color: colors.accentDark,
+  },
+  brandCaption: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 2,
+    color: colors.accent,
+  },
+  heading: {
+    gap: 8,
+    marginTop: 18,
   },
   title: {
     ...typography.title,
-    fontSize: 24,
+    fontSize: 26,
+    color: colors.text,
   },
   subtitle: {
     ...typography.body,
     maxWidth: 320,
+    color: colors.textSecondary,
   },
-  body: { gap: spacing.lg },
-  footer: { alignItems: 'center', gap: 8, marginTop: 4 },
+  body: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    padding: spacing.xl,
+    gap: spacing.lg,
+    borderWidth: 1,
+    borderColor: '#E5F1ED',
+    ...shadows.soft,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
 });

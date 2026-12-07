@@ -27,17 +27,20 @@ android {
         versionCode 1
         versionName "1.0"
         // false = load embedded bundle (stable on device). true = Metro Fast Refresh.
-        buildConfigField "boolean", "HERA_USE_METRO", "false"
+        buildConfigField "boolean", "HERA_USE_METRO", "true"
 
         externalNativeBuild {
             cmake {
-                arguments "-DCMAKE_OBJECT_PATH_MAX=230"
+               arguments "-DCMAKE_OBJECT_PATH_MAX=230",
+                      "-DANDROID_STL=c++_shared",
+                      "-DCMAKE_ANDROID_STL_TYPE=c++_shared"
             }
         }
     }
     externalNativeBuild {
         cmake {
-            buildStagingDirectory "E:/cxx"
+            path "src/main/jni/CMakeLists.txt"
+            buildStagingDirectory "D:/cxx"
         }
     }
     signingConfigs {

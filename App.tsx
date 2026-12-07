@@ -2,7 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -215,6 +215,152 @@ function MainNavigator() {
   );
 }
 
+
+function GlobalMedicalBackground() {
+  const floatOne = React.useRef(new Animated.Value(0)).current;
+  const floatTwo = React.useRef(new Animated.Value(0)).current;
+
+  React.useEffect(() => {
+    const first = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatOne, {
+          toValue: 1,
+          duration: 4200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatOne, {
+          toValue: 0,
+          duration: 4200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    const second = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatTwo, {
+          toValue: 1,
+          duration: 5200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(floatTwo, {
+          toValue: 0,
+          duration: 5200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    first.start();
+    second.start();
+
+    return () => {
+      first.stop();
+      second.stop();
+    };
+  }, [floatOne, floatTwo]);
+
+  const moveOne = floatOne.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -18],
+  });
+
+  const moveTwo = floatTwo.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 20],
+  });
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { zIndex: 999, elevation: 20 }]}
+    >
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: '18%',
+          right: '7%',
+          width: 48,
+          height: 21,
+          borderRadius: 14,
+          borderWidth: 2,
+          borderColor: 'rgba(35,143,131,0.20)',
+          backgroundColor: 'rgba(35,143,131,0.07)',
+          transform: [{ translateY: moveOne }, { rotate: '-35deg' }],
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            left: 22,
+            top: 0,
+            bottom: 0,
+            width: 1,
+            backgroundColor: 'rgba(35,143,131,0.20)',
+          }}
+        />
+      </Animated.View>
+
+      <Animated.Text
+        style={{
+          position: 'absolute',
+          top: '43%',
+          left: '5%',
+          fontSize: 29,
+          fontWeight: '300',
+          color: 'rgba(35,143,131,0.16)',
+          transform: [{ translateY: moveTwo }],
+        }}
+      >
+        +
+      </Animated.Text>
+
+      <Animated.View
+        style={{
+          position: 'absolute',
+          bottom: '23%',
+          right: '9%',
+          width: 43,
+          height: 19,
+          borderRadius: 14,
+          borderWidth: 2,
+          borderColor: 'rgba(35,143,131,0.18)',
+          backgroundColor: 'rgba(35,143,131,0.06)',
+          transform: [{ translateY: moveTwo }, { rotate: '35deg' }],
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            left: 19,
+            top: 0,
+            bottom: 0,
+            width: 1,
+            backgroundColor: 'rgba(35,143,131,0.18)',
+          }}
+        />
+      </Animated.View>
+
+      <Animated.Text
+        style={{
+          position: 'absolute',
+          bottom: '12%',
+          left: '13%',
+          fontSize: 25,
+          fontWeight: '300',
+          color: 'rgba(35,143,131,0.14)',
+          transform: [{ translateY: moveOne }],
+        }}
+      >
+        +
+      </Animated.Text>
+    </View>
+  );
+}
 function RootNavigation() {
   const { authStatus, isAuthenticated, user } = useApp();
 
@@ -243,7 +389,10 @@ export default function App() {
       <SafeAreaProvider>
         <AppProvider>
           <StatusBar barStyle="dark-content" />
-          <RootNavigation />
+          <View style={{ flex: 1 }}>
+            <RootNavigation />
+            <GlobalMedicalBackground />
+          </View>
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -255,10 +404,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.accentSoft,
   },
   bootBrand: {
     ...typography.hero,
-    fontSize: 40,
+    fontSize: 42,
+    color: colors.accentDark,
   },
 });
