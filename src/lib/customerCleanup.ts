@@ -60,10 +60,10 @@ export function paymentMethodCaption(
   if (/debit card|credit card/i.test(label)) {
     if (options?.paid) {
       return options.transactionId
-        ? `${label} · TEST MODE paid · ${options.transactionId}`
-        : `${label} · TEST MODE payment recorded (no real charge)`;
+        ? `${label} · Paid · ${options.transactionId}`
+        : `${label} · Payment recorded`;
     }
-    return `${label} · TEST MODE — enter a published test card. No real charge.`;
+    return `${label} · Pay securely with your card`;
   }
   return `Payment: ${label}`;
 }

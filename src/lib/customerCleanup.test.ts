@@ -50,10 +50,11 @@ test('order success never invents demo order details', () => {
   assert.match(text!, /Pay the rider in cash/i)
 })
 
-test('payment captions distinguish COD and TEST MODE cards', () => {
+test('payment captions distinguish COD and card payments', () => {
   assert.match(paymentMethodCaption('Cash on Delivery'), /Pay the rider in cash/i)
-  assert.match(paymentMethodCaption('Debit Card'), /TEST MODE/i)
+  assert.match(paymentMethodCaption('Debit Card'), /Pay securely/i)
   assert.match(paymentMethodCaption('Credit Card', { paid: true, transactionId: 'TXN-1' }), /TXN-1/)
+  assert.doesNotMatch(paymentMethodCaption('Debit Card'), /TEST MODE/i)
   assert.equal(isCodPaymentLabel('Cash on Delivery'), true)
   assert.equal(isSimulatedCardPayment({ type: 'debit_card', label: 'Debit Card' }), true)
 })

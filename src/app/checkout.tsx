@@ -13,7 +13,13 @@ import {
   paymentMethodCaption,
 } from '@/lib/customerCleanup';
 import { isAddressComplete, missingAddressFields } from '@/lib/addressComplete';
-import { loadPublishedTestCards } from '@/lib/api';
+import {
+  cardFormMissingLabel,
+  formatCardNumber,
+  formatCvv,
+  formatExpiry,
+  isCardFormReady,
+} from '@/lib/cardForm';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, shadows, spacing } from '@/theme';
 
@@ -67,14 +73,6 @@ export default function CheckoutScreen() {
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
-  const [testCardHint, setTestCardHint] = useState(
-    'Success: 4111111111111111 · Decline: 4000000000000002 · Expiry 12/30 · CVV 123',
-  );
-  const [successTestCard, setSuccessTestCard] = useState<{
-    number: string;
-    expiryHint: string;
-    cvvHint: string;
-  } | null>(null);
 
   const address = addresses.find((a) => a.id === selectedAddressId) ?? addresses[0] ?? {
     id: '',
@@ -131,50 +129,22 @@ export default function CheckoutScreen() {
     }
   }, [isPickup, nearbyStores, selectedStoreId, selectStoreForCheckout, preferCheckoutStoreId]);
 
-  useEffect(() => {
-    if (!needsCardForm) return;
-    let cancelled = false;
-    void loadPublishedTestCards()
-      .then((payload) => {
-        if (cancelled) return;
-        const success = payload.cards.find((card) => card.outcome === 'succeeded');
-        const decline = payload.cards.find((card) => card.outcome === 'failed');
-        if (success) {
-          setSuccessTestCard({
-            number: success.number,
-            expiryHint: success.expiryHint || '12/30',
-            cvvHint: success.cvvHint || '123',
-          });
-        }
-        if (!success && !decline) return;
-        setTestCardHint(
-          [
-            success ? `Success: ${success.number}` : null,
-            decline ? `Decline: ${decline.number}` : null,
-            `Expiry ${success?.expiryHint || decline?.expiryHint || '12/30'}`,
-            `CVV ${success?.cvvHint || decline?.cvvHint || '123'}`,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [needsCardForm]);
-
-  const cardReady = useMemo(() => {
-    if (!needsCardForm) return true;
-    const pan = cardNumber.replace(/\D/g, '');
-    const cvv = cardCvv.replace(/\D/g, '');
-    return (
-      cardholderName.trim().length >= 2 &&
-      pan.length >= 13 &&
-      /^\d{2}\/\d{2}$/.test(cardExpiry.trim()) &&
-      cvv.length >= 3
-    );
+  const cardMissingLabel = useMemo(() => {
+    if (!needsCardForm) return null;
+    return cardFormMissingLabel({
+      cardholderName,
+      cardNumber,
+      expiry: cardExpiry,
+      cvv: cardCvv,
+    });
   }, [needsCardForm, cardholderName, cardNumber, cardExpiry, cardCvv]);
+
+  const cardReady = !needsCardForm || isCardFormReady({
+    cardholderName,
+    cardNumber,
+    expiry: cardExpiry,
+    cvv: cardCvv,
+  });
 
   const onPay = () => {
     if (processing) return;
@@ -215,7 +185,7 @@ export default function CheckoutScreen() {
       return;
     }
     if (needsCardForm && !cardReady) {
-      setOrderError('Enter TEST MODE cardholder name, number, expiry (MM/YY), and CVV');
+      setOrderError(cardMissingLabel || 'Enter cardholder name, number, expiry (MM/YY), and CVV');
       return;
     }
     setProcessing(true);
@@ -496,8 +466,7 @@ export default function CheckoutScreen() {
 
         <Text style={styles.section}>Payment</Text>
         <Text style={styles.paymentHint}>
-          Cash on Delivery creates an unpaid order. Debit and Credit use the backend TEST MODE simulator —
-          no real card charge and no live gateway credentials.
+          Pay with Cash on Delivery, Debit Card, or Credit Card. Card payments authorize before the order is placed.
         </Text>
         {paymentMethods.map((method) => {
           const selected = method.id === selectedPaymentId;
@@ -525,7 +494,9 @@ export default function CheckoutScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.paymentLabel}>
                   {method.label}
-                  {method.detail ? ` ${method.detail}` : ''}
+                  {method.detail && !/test\s*mode/i.test(method.detail)
+                    ? ` ${method.detail}`
+                    : ''}
                 </Text>
                 {selected ? (
                   <Text style={styles.paymentCaption}>{paymentMethodCaption(method.label)}</Text>
@@ -540,8 +511,8 @@ export default function CheckoutScreen() {
 
         {needsCardForm ? (
           <View style={[styles.card, shadows.soft, styles.cardForm]}>
-            <Text style={styles.cardTitle}>TEST MODE card details</Text>
-            <Text style={styles.cardMeta}>{testCardHint}</Text>
+            <Text style={styles.cardTitle}>Card details</Text>
+            <Text style={styles.cardMeta}>Enter the name and card details exactly as they appear on your card.</Text>
             <TextInput
               style={styles.input}
               placeholder="Cardholder name"
@@ -549,6 +520,7 @@ export default function CheckoutScreen() {
               value={cardholderName}
               onChangeText={setCardholderName}
               autoCapitalize="words"
+              autoComplete="name"
             />
             <TextInput
               style={styles.input}
@@ -556,7 +528,9 @@ export default function CheckoutScreen() {
               placeholderTextColor={colors.textSecondary}
               keyboardType="number-pad"
               value={cardNumber}
-              onChangeText={setCardNumber}
+              onChangeText={(value) => setCardNumber(formatCardNumber(value))}
+              maxLength={19}
+              autoComplete="cc-number"
             />
             <View style={styles.cardRow}>
               <TextInput
@@ -564,7 +538,10 @@ export default function CheckoutScreen() {
                 placeholder="MM/YY"
                 placeholderTextColor={colors.textSecondary}
                 value={cardExpiry}
-                onChangeText={setCardExpiry}
+                onChangeText={(value) => setCardExpiry(formatExpiry(value))}
+                keyboardType="number-pad"
+                maxLength={5}
+                autoComplete="cc-exp"
               />
               <TextInput
                 style={[styles.input, { flex: 1 }]}
@@ -573,25 +550,12 @@ export default function CheckoutScreen() {
                 keyboardType="number-pad"
                 secureTextEntry
                 value={cardCvv}
-                onChangeText={setCardCvv}
+                onChangeText={(value) => setCardCvv(formatCvv(value))}
+                maxLength={4}
+                autoComplete="cc-csc"
               />
             </View>
-            <Pressable
-              onPress={() => {
-                const card = successTestCard || {
-                  number: '4111111111111111',
-                  expiryHint: '12/30',
-                  cvvHint: '123',
-                };
-                setCardholderName((prev) => (prev.trim() ? prev : 'TEST CARDHOLDER'));
-                setCardNumber(card.number);
-                setCardExpiry(card.expiryHint);
-                setCardCvv(card.cvvHint);
-                setOrderError('');
-              }}
-            >
-              <Text style={styles.fillTestCard}>Use success test card</Text>
-            </Pressable>
+            {cardMissingLabel ? <Text style={styles.cardFieldHint}>{cardMissingLabel}</Text> : null}
           </View>
         ) : null}
       </ScrollView>
@@ -619,7 +583,7 @@ export default function CheckoutScreen() {
                     : !isPickup && !addressReady
                       ? 'Complete address'
                       : needsCardForm && !cardReady
-                        ? 'Enter test card'
+                        ? cardMissingLabel || 'Enter card name'
                         : needsCardForm
                           ? 'Pay & place order'
                           : isPickup
@@ -792,10 +756,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-  fillTestCard: {
-    color: colors.accentDark,
-    fontWeight: '700',
-    fontSize: 13,
+  cardFieldHint: {
+    marginTop: 4,
+    marginBottom: 4,
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '600',
   },
   radio: {
     width: 22,

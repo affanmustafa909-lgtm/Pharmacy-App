@@ -1284,7 +1284,7 @@ export type SimulatedPayment = SimulatedPaymentResult;
 
 export async function loadPublishedTestCards() {
   return request('/payments/test-cards') as Promise<{
-    testMode: true;
+    testMode?: boolean;
     notice: string;
     cards: Array<{
       number: string;

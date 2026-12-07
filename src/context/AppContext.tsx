@@ -1175,7 +1175,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pendingCardPaymentRef.current = null;
       } else if (wantsCard) {
         if (!cardDetails) {
-          throw new Error('Enter TEST MODE card details to continue');
+          throw new Error('Enter card name and card details to continue');
         }
         const name = cardDetails.cardholderName.trim();
         const pan = cardDetails.cardNumber.replace(/\D/g, '');
@@ -1211,7 +1211,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (paymentResult.status !== 'succeeded') {
           pendingCardPaymentRef.current = null;
-          throw new Error(paymentResult.failureMessage || 'Card payment failed. Try another test card or Cash on Delivery.');
+          throw new Error(paymentResult.failureMessage || 'Card payment failed. Try another card or Cash on Delivery.');
         }
         paymentTransactionId = paymentResult.id;
         paymentStatus = 'paid';

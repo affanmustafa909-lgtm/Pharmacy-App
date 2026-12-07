@@ -24,8 +24,8 @@ export const DEFAULT_MOBILE_CONFIG: MobileConfig = {
   ],
   paymentMethods: [
     { id: 'cod', type: 'cod', label: 'Cash on Delivery' },
-    { id: 'debit', type: 'debit_card', label: 'Debit Card', detail: 'TEST MODE' },
-    { id: 'credit', type: 'credit_card', label: 'Credit Card', detail: 'TEST MODE' },
+    { id: 'debit', type: 'debit_card', label: 'Debit Card', detail: '' },
+    { id: 'credit', type: 'credit_card', label: 'Credit Card', detail: '' },
   ],
   aiMessages: [
     {
