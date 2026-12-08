@@ -30,6 +30,7 @@ import {
   loadProduct,
   loadProfile,
   loadStores,
+  loadSystemCurrency,
   loginCustomer,
   persistCustomerSession,
   placeCheckout,
@@ -46,6 +47,13 @@ import {
   type ProfileUser,
   type RegisterCustomerInput,
 } from '../lib/api';
+import {
+  getCurrencyConfig,
+  hydrateCurrencyFromCache,
+  setAppCurrency,
+  subscribeCurrency,
+} from '../lib/currency';
+import type { CurrencyCode } from '../types';
 import {
   cardMethodFromPayment,
   isCodPaymentLabel,
@@ -133,6 +141,8 @@ type AppContextValue = {
   lastOrder: Order | null;
   unreadNotificationCount: number;
   refreshUnreadNotifications: (knownCount?: number) => Promise<number>;
+  /** Admin-controlled display currency (PKR/USD). Amounts are not converted. */
+  currencyCode: CurrencyCode;
   cartCount: number;
   subtotal: number;
   discount: number;
@@ -211,6 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const checkoutIdempotencyRef = useRef<string | null>(null);
   const nearbyRequestId = useRef(0);
   const [mobileConfig, setMobileConfig] = useState<MobileConfig>(DEFAULT_MOBILE_CONFIG);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode>(() => getCurrencyConfig().code);
   // Never seed signed-in address state with dummy a1/a2 NYC fallbacks.
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -327,6 +338,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setOrderCount(nextOrders.length);
       setUnreadNotificationCount(notifications.unreadCount ?? 0);
       if (mobile) {
+        setAppCurrency(
+          mobile.config.currencyConfig ??
+            mobile.config.currencyCode ??
+            mobile.config.currency ??
+            'PKR',
+          { fromServer: true },
+        );
         setMobileConfig(mobile.config);
         const nextPayments = mobile.config.paymentMethods?.length
           ? mobile.config.paymentMethods
@@ -341,6 +359,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           mobile.config.deliveryOptions?.[0]?.id ??
           'express';
         setSelectedDeliveryId(nextDelivery);
+      }
+      try {
+        const systemCurrency = await loadSystemCurrency();
+        setAppCurrency(systemCurrency.currency, { fromServer: true });
+      } catch {
+        // keep mobile-config / cached currency
       }
       const realAddresses = nextAddresses.filter((item) => !isPlaceholderAddressId(item.id));
       if (realAddresses.length) {
@@ -539,12 +563,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [cart, cartReady]);
 
   useEffect(() => {
+    return subscribeCurrency(() => setCurrencyCode(getCurrencyConfig().code));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshCurrency = async () => {
+      try {
+        const payload = await loadSystemCurrency();
+        if (cancelled) return;
+        setAppCurrency(payload.currency, { fromServer: true });
+      } catch {
+        // Keep last known / cached value when offline.
+      }
+    };
+    void (async () => {
+      await hydrateCurrencyFromCache();
+      if (cancelled) return;
+      await refreshCurrency();
+    })();
+    const interval = setInterval(() => {
+      void refreshCurrency();
+    }, 15_000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && hasCustomerSession()) {
-        void refreshUnreadNotifications();
+      if (state === 'active') {
+        void refreshCurrency();
+        if (hasCustomerSession()) void refreshUnreadNotifications();
       }
     });
-    return () => sub.remove();
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [refreshUnreadNotifications]);
 
   const rememberProducts = useCallback((rows: Product[]) => {
@@ -611,7 +662,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProducts(nextProducts);
       rememberProducts(nextProducts);
       setOrderCount(nextOrders.length);
-      if (mobile) setMobileConfig(mobile.config);
+      if (mobile) {
+        setAppCurrency(
+          mobile.config.currencyConfig ??
+            mobile.config.currencyCode ??
+            mobile.config.currency ??
+            'PKR',
+          { fromServer: true },
+        );
+        setMobileConfig(mobile.config);
+      }
+      try {
+        const systemCurrency = await loadSystemCurrency();
+        setAppCurrency(systemCurrency.currency, { fromServer: true });
+      } catch {
+        // keep last known currency from mobile-config / cache
+      }
       if (nextAddresses?.length) {
         setAddresses(nextAddresses);
         setSelectedAddressId((prev) =>
@@ -1431,6 +1497,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastOrder,
       unreadNotificationCount,
       refreshUnreadNotifications,
+      currencyCode,
       cartCount,
       subtotal,
       discount,
@@ -1512,6 +1579,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastOrder,
       unreadNotificationCount,
       refreshUnreadNotifications,
+      currencyCode,
       cartCount,
       subtotal,
       discount,

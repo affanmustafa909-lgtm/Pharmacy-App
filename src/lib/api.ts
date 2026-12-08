@@ -920,6 +920,21 @@ export async function loadMobileConfig(): Promise<{ config: MobileConfig; promos
   return request('/catalog/mobile-config') as Promise<{ config: MobileConfig; promos: PromoInfo[] }>;
 }
 
+export async function loadSystemCurrency() {
+  return request('/system/currency') as Promise<{
+    currency: {
+      code: 'PKR' | 'USD';
+      symbol: string;
+      name: string;
+      locale: string;
+      fractionDigits: number;
+      convertsAmounts: false;
+      updatedAt: string | null;
+    };
+    note?: string;
+  }>;
+}
+
 export async function validatePromo(code: string): Promise<PromoInfo> {
   const params = new URLSearchParams({ code: code.trim() });
   return request(`/catalog/promos/validate?${params}`) as Promise<PromoInfo>;

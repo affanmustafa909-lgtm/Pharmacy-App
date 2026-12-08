@@ -201,9 +201,25 @@ export type AiChatResponse = {
   }[];
 };
 
+export type CurrencyCode = 'PKR' | 'USD';
+export type AppCurrency = 'Rs' | '$';
+
+export type CurrencyConfig = {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  locale: string;
+  fractionDigits: number;
+  convertsAmounts: false;
+  updatedAt: string | null;
+};
+
 export type MobileConfig = {
   heroLight: string;
   heroBold: string;
+  currency?: AppCurrency;
+  currencyCode?: CurrencyCode;
+  currencyConfig?: CurrencyConfig;
   quickActions: { id: string; label: string; icon: string; href: string }[];
   deliveryOptions: DeliveryOption[];
   paymentMethods: PaymentMethod[];
