@@ -4,8 +4,9 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GlassCard } from '@/components/glass';
 import { useApp } from '@/context/AppContext';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 const MENU = [
   { label: 'My orders', icon: 'receipt-outline' as const, href: '/orders' },
@@ -46,7 +47,7 @@ export default function ProfileScreen() {
     >
       <Text style={styles.title}>Profile</Text>
 
-      <View style={[styles.card, shadows.soft]}>
+      <GlassCard intensity="strong" style={styles.card}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
@@ -55,9 +56,9 @@ export default function ProfileScreen() {
           <Text style={styles.meta}>{user?.email ?? ''}</Text>
           <Text style={styles.meta}>{user?.phone || user?.city || ''}</Text>
         </View>
-      </View>
+      </GlassCard>
 
-      <View style={[styles.stats, shadows.soft]}>
+      <GlassCard intensity="soft" padded={false} style={styles.stats}>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{favorites.length}</Text>
           <Text style={styles.statLabel}>Favorites</Text>
@@ -72,9 +73,9 @@ export default function ProfileScreen() {
           <Text style={styles.statValue}>{addresses.length}</Text>
           <Text style={styles.statLabel}>Addresses</Text>
         </View>
-      </View>
+      </GlassCard>
 
-      <View style={[styles.address, shadows.soft]}>
+      <GlassCard intensity="soft" style={styles.address}>
         <View style={styles.homeIcon}>
           <Ionicons name="home" size={16} color={colors.accentDark} />
         </View>
@@ -82,9 +83,9 @@ export default function ProfileScreen() {
           <Text style={styles.addressLabel}>{home.label}</Text>
           <Text style={styles.addressLine}>{home.line}</Text>
         </View>
-      </View>
+      </GlassCard>
 
-      <View style={[styles.menu, shadows.soft]}>
+      <GlassCard intensity="strong" padded={false} style={styles.menu}>
         {MENU.map((item, index) => (
           <Pressable
             key={item.label}
@@ -98,9 +99,9 @@ export default function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>
         ))}
-      </View>
+      </GlassCard>
 
-      <View style={[styles.accountActions, shadows.soft]}>
+      <GlassCard intensity="soft" padded={false} style={styles.accountActions}>
         <Pressable
           style={styles.menuItem}
           onPress={() => {
@@ -125,7 +126,7 @@ export default function ProfileScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Pressable>
-      </View>
+      </GlassCard>
     </ScrollView>
   );
 }
@@ -133,7 +134,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: spacing.xl,
@@ -148,15 +149,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
   },
   avatar: {
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.glassTint,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -177,8 +177,6 @@ const styles = StyleSheet.create({
   stats: {
     marginTop: spacing.lg,
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
     paddingVertical: spacing.lg,
   },
   stat: {
@@ -196,17 +194,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   divider: {
-    width: 1,
-    backgroundColor: '#E8E8ED',
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderGlass,
   },
   address: {
     marginTop: spacing.lg,
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
   },
   homeIcon: {
     width: 36,
@@ -227,8 +222,6 @@ const styles = StyleSheet.create({
   },
   menu: {
     marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
     overflow: 'hidden',
   },
   menuItem: {
@@ -240,7 +233,7 @@ const styles = StyleSheet.create({
   },
   menuBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E8E8ED',
+    borderBottomColor: colors.borderGlass,
   },
   menuLeft: {
     flexDirection: 'row',
@@ -253,8 +246,6 @@ const styles = StyleSheet.create({
   },
   accountActions: {
     marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
     overflow: 'hidden',
   },
 });

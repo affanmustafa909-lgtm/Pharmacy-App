@@ -183,6 +183,24 @@ function run(path: string, mode: 'push' | 'replace') {
   navigationRef.dispatch(StackActions.push(target.name, target.params));
 }
 
+function fallbackHome() {
+  if (!navigationRef.isReady()) return;
+  const root = navigationRef.getRootState();
+  const names = root?.routeNames ?? [];
+  if (names.includes('Tabs')) {
+    navigationRef.dispatch(
+      CommonActions.navigate({
+        name: 'Tabs',
+        params: { screen: 'index' },
+      }),
+    );
+    return;
+  }
+  if (names.includes('SignIn')) {
+    navigationRef.dispatch(CommonActions.navigate({ name: 'SignIn' as never }));
+  }
+}
+
 export const router = {
   push(path: string) {
     run(path, 'push');
@@ -191,9 +209,13 @@ export const router = {
     run(path, 'replace');
   },
   back() {
-    if (navigationRef.isReady() && navigationRef.canGoBack()) {
-      navigationRef.goBack();
+    if (!navigationRef.isReady()) return;
+    if (navigationRef.canGoBack()) {
+      navigationRef.dispatch(StackActions.pop(1));
+      return;
     }
+    // Deep links / replace flows can leave a screen with no stack history.
+    fallbackHome();
   },
   /** Leave stack screens (product/search) and open the cart tab without resetting the whole app. */
   toCart() {

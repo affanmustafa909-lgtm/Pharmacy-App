@@ -1,13 +1,16 @@
 export const colors = {
-  background: '#F7FBFA',
-  backgroundAlt: '#EAF7F4',
+  background: '#F3FAF8',
+  backgroundAlt: '#E5F6F2',
+  backgroundEnd: '#F8FCFB',
   surface: '#FFFFFF',
   text: '#173B38',
   textSecondary: '#607B77',
   textMuted: '#8FA6A2',
   border: '#DCEBE7',
   borderStrong: '#159E96',
+  borderGlass: 'rgba(255,255,255,0.72)',
   primary: '#159E96',
+  primaryBright: '#00A896',
   primaryContrast: '#FFFFFF',
   accent: '#159E96',
   accentSoft: '#E2F5F0',
@@ -31,7 +34,18 @@ export const colors = {
   mapRoad: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.35)',
   glass: 'rgba(255,255,255,0.82)',
+  glassStrong: 'rgba(255,255,255,0.92)',
+  glassSoft: 'rgba(255,255,255,0.72)',
+  glassTint: 'rgba(226,245,240,0.55)',
   shadow: 'rgba(18,79,72,0.08)',
+  tabInactive: '#9A9A9E',
+};
+
+export const gradients = {
+  medicalBackground: ['#E2F5F0', '#F3FAF8', '#F8FCFB'] as const,
+  primaryCta: ['#00A896', '#117D77'] as const,
+  authHero: ['#E2F5F0', '#F8FCFB', '#FFFFFF'] as const,
+  productFade: ['transparent', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.92)'] as const,
 };
 
 export const spacing = {
@@ -49,6 +63,7 @@ export const radii = {
   md: 16,
   lg: 22,
   xl: 28,
+  xxl: 32,
   pill: 999,
 };
 

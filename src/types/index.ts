@@ -201,6 +201,13 @@ export type AiChatResponse = {
   }[];
 };
 
+export type HealthTip = {
+  id: string;
+  title: string;
+  body: string;
+  icon: string;
+};
+
 export type MobileConfig = {
   heroLight: string;
   heroBold: string;
@@ -208,6 +215,7 @@ export type MobileConfig = {
   deliveryOptions: DeliveryOption[];
   paymentMethods: PaymentMethod[];
   aiMessages: ChatMessage[];
+  healthTips?: HealthTip[];
   tracking: {
     /** Optional display hint only — never invent an assigned rider from this. */
     riderName?: string;

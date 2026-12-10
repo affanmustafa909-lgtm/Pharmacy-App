@@ -2,7 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import ForgotPasswordScreen from '@/app/auth';
 import CheckoutScreen from '@/app/checkout';
 import FavoritesScreen from '@/app/favorites';
 import NotificationsScreen from '@/app/notifications';
+import OnboardingScreen from '@/app/onboarding';
 import OrderSuccessScreen from '@/app/order-success';
 import OrderChatScreen from '@/app/order-chat';
 import MyReviewsScreen from '@/app/my-reviews';
@@ -35,7 +36,9 @@ import SignUpScreen from '@/app/sign-up';
 import TrackOrderScreen from '@/app/track-order';
 import WriteReviewScreen from '@/app/write-review';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
+import { MedicalBackground } from '@/components/MedicalBackground';
 import { AppProvider, useApp } from '@/context/AppContext';
+import { hasSeenOnboarding } from '@/lib/onboarding';
 import { navigationRef } from '@/navigation/router';
 import type {
   AuthStackParamList,
@@ -216,161 +219,37 @@ function MainNavigator() {
 }
 
 
-function GlobalMedicalBackground() {
-  const floatOne = React.useRef(new Animated.Value(0)).current;
-  const floatTwo = React.useRef(new Animated.Value(0)).current;
-
-  React.useEffect(() => {
-    const first = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatOne, {
-          toValue: 1,
-          duration: 4200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatOne, {
-          toValue: 0,
-          duration: 4200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    const second = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatTwo, {
-          toValue: 1,
-          duration: 5200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatTwo, {
-          toValue: 0,
-          duration: 5200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    first.start();
-    second.start();
-
-    return () => {
-      first.stop();
-      second.stop();
-    };
-  }, [floatOne, floatTwo]);
-
-  const moveOne = floatOne.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -18],
-  });
-
-  const moveTwo = floatTwo.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 20],
-  });
-
-  return (
-    <View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { zIndex: 999, elevation: 20 }]}
-    >
-      <Animated.View
-        style={{
-          position: 'absolute',
-          top: '18%',
-          right: '7%',
-          width: 48,
-          height: 21,
-          borderRadius: 14,
-          borderWidth: 2,
-          borderColor: 'rgba(35,143,131,0.20)',
-          backgroundColor: 'rgba(35,143,131,0.07)',
-          transform: [{ translateY: moveOne }, { rotate: '-35deg' }],
-        }}
-      >
-        <View
-          style={{
-            position: 'absolute',
-            left: 22,
-            top: 0,
-            bottom: 0,
-            width: 1,
-            backgroundColor: 'rgba(35,143,131,0.20)',
-          }}
-        />
-      </Animated.View>
-
-      <Animated.Text
-        style={{
-          position: 'absolute',
-          top: '43%',
-          left: '5%',
-          fontSize: 29,
-          fontWeight: '300',
-          color: 'rgba(35,143,131,0.16)',
-          transform: [{ translateY: moveTwo }],
-        }}
-      >
-        +
-      </Animated.Text>
-
-      <Animated.View
-        style={{
-          position: 'absolute',
-          bottom: '23%',
-          right: '9%',
-          width: 43,
-          height: 19,
-          borderRadius: 14,
-          borderWidth: 2,
-          borderColor: 'rgba(35,143,131,0.18)',
-          backgroundColor: 'rgba(35,143,131,0.06)',
-          transform: [{ translateY: moveTwo }, { rotate: '35deg' }],
-        }}
-      >
-        <View
-          style={{
-            position: 'absolute',
-            left: 19,
-            top: 0,
-            bottom: 0,
-            width: 1,
-            backgroundColor: 'rgba(35,143,131,0.18)',
-          }}
-        />
-      </Animated.View>
-
-      <Animated.Text
-        style={{
-          position: 'absolute',
-          bottom: '12%',
-          left: '13%',
-          fontSize: 25,
-          fontWeight: '300',
-          color: 'rgba(35,143,131,0.14)',
-          transform: [{ translateY: moveOne }],
-        }}
-      >
-        +
-      </Animated.Text>
-    </View>
-  );
-}
 function RootNavigation() {
   const { authStatus, isAuthenticated, user } = useApp();
+  const [onboarding, setOnboarding] = React.useState<'unknown' | 'show' | 'done'>('unknown');
 
-  if (authStatus === 'unknown') {
+  useEffect(() => {
+    let alive = true;
+    void hasSeenOnboarding()
+      .then((seen) => {
+        if (!alive) return;
+        setOnboarding(seen ? 'done' : 'show');
+      })
+      .catch(() => {
+        if (!alive) return;
+        setOnboarding('done');
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (authStatus === 'unknown' || onboarding === 'unknown') {
     return (
       <View style={styles.boot}>
         <Text style={styles.bootBrand}>Hera</Text>
         <ActivityIndicator color={colors.accent} style={{ marginTop: 16 }} />
       </View>
     );
+  }
+
+  if (onboarding === 'show') {
+    return <OnboardingScreen onDone={() => setOnboarding('done')} />;
   }
 
   // Gate on isAuthenticated (token + user), not authStatus alone, so soft/401 sessions reach Auth.
@@ -390,8 +269,10 @@ export default function App() {
         <AppProvider>
           <StatusBar barStyle="dark-content" />
           <View style={{ flex: 1 }}>
-            <RootNavigation />
-            <GlobalMedicalBackground />
+            <MedicalBackground />
+            <View style={{ flex: 1 }} pointerEvents="box-none">
+              <RootNavigation />
+            </View>
           </View>
         </AppProvider>
       </SafeAreaProvider>

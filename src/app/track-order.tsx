@@ -15,6 +15,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 
+import { GlassCard } from '@/components/glass';
 import { OrderTimeline } from '@/components/OrderTimeline';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -22,7 +23,7 @@ import { useApp } from '@/context/AppContext';
 import { API_BASE, loadOrderTracking, type OrderTrackingPayload } from '@/lib/api';
 import { formatLocationAge, hasPharmacyMapCoords } from '@/lib/customerCleanup';
 import { buildTrackingSteps } from '@/lib/trackSteps';
-import { colors, radii, shadows, spacing, typography } from '@/theme';
+import { colors, radii, spacing, typography } from '@/theme';
 
 const POLL_MS = 8000;
 
@@ -208,7 +209,8 @@ export default function TrackOrderScreen() {
     <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <ScreenHeader title="Track Order" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(320)} style={[styles.mapCard, shadows.soft]}>
+        <Animated.View entering={FadeInDown.duration(320)}>
+          <GlassCard padded={false} intensity="strong" style={styles.mapCard}>
           {tracking && canShowMap ? (
             <WebView
               key={`map-${tracking.rider?.latitude ?? 'x'}-${tracking.rider?.longitude ?? 'y'}-${tracking.rider?.recordedAt ?? '0'}-${storeHasCoords}`}
@@ -311,13 +313,16 @@ export default function TrackOrderScreen() {
               style={{ flex: 1 }}
             />
           </View>
+          </GlassCard>
         </Animated.View>
 
         {error && tracking ? <Text style={styles.error}>{error}</Text> : null}
 
         <Text style={styles.sectionTitle}>Delivery status</Text>
         <Animated.View entering={FadeInDown.delay(80).duration(320)}>
-          <OrderTimeline steps={steps} activeIndex={Math.min(activeIndex, steps.length - 1)} />
+          <GlassCard intensity="soft" style={styles.timelineCard}>
+            <OrderTimeline steps={steps} activeIndex={Math.min(activeIndex, steps.length - 1)} />
+          </GlassCard>
         </Animated.View>
       </ScrollView>
 
@@ -329,9 +334,12 @@ export default function TrackOrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { paddingHorizontal: spacing.xl, gap: spacing.lg, paddingBottom: 16 },
-  mapCard: { borderRadius: radii.xl, overflow: 'hidden', backgroundColor: colors.surface },
+  mapCard: { overflow: 'hidden' },
+  timelineCard: {
+    paddingVertical: spacing.md,
+  },
   map: { height: 280, backgroundColor: '#E8E2D6' },
   mapPlaceholder: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   placeholderText: { ...typography.body, color: colors.textMuted, textAlign: 'center' },

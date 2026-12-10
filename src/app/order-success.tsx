@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ConfettiBurst } from '@/components/ConfettiBurst';
+import { GlassCard } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import { paymentMethodCaption } from '@/lib/customerCleanup';
@@ -92,28 +93,30 @@ export default function OrderSuccessScreen() {
       </Animated.Text>
 
       <Animated.View entering={FadeInDown.delay(240)} style={styles.receipt}>
-        <View style={styles.receiptRow}>
-          <Text style={styles.receiptLabel}>Products</Text>
-          <Text style={styles.receiptValue}>{formatMoney(lastOrder.productSubtotal ?? lastOrder.total)}</Text>
-        </View>
-        <View style={styles.receiptRow}>
-          <Text style={styles.receiptLabel}>Delivery</Text>
-          <Text style={styles.receiptValue}>{formatMoney(lastOrder.deliveryCharge ?? 0)}</Text>
-        </View>
-        <View style={styles.receiptRow}>
-          <Text style={styles.receiptLabel}>Service</Text>
-          <Text style={styles.receiptValue}>{formatMoney(lastOrder.serviceCharge ?? 0)}</Text>
-        </View>
-        {(lastOrder.bfpCharge ?? 0) > 0 ? (
+        <GlassCard intensity="strong" style={styles.receiptCard}>
           <View style={styles.receiptRow}>
-            <Text style={styles.receiptLabel}>BFP</Text>
-            <Text style={styles.receiptValue}>{formatMoney(lastOrder.bfpCharge ?? 0)}</Text>
+            <Text style={styles.receiptLabel}>Products</Text>
+            <Text style={styles.receiptValue}>{formatMoney(lastOrder.productSubtotal ?? lastOrder.total)}</Text>
           </View>
-        ) : null}
-        <View style={styles.receiptRow}>
-          <Text style={styles.receiptTotal}>Total</Text>
-          <Text style={styles.receiptTotal}>{formatMoney(lastOrder.total)}</Text>
-        </View>
+          <View style={styles.receiptRow}>
+            <Text style={styles.receiptLabel}>Delivery</Text>
+            <Text style={styles.receiptValue}>{formatMoney(lastOrder.deliveryCharge ?? 0)}</Text>
+          </View>
+          <View style={styles.receiptRow}>
+            <Text style={styles.receiptLabel}>Service</Text>
+            <Text style={styles.receiptValue}>{formatMoney(lastOrder.serviceCharge ?? 0)}</Text>
+          </View>
+          {(lastOrder.bfpCharge ?? 0) > 0 ? (
+            <View style={styles.receiptRow}>
+              <Text style={styles.receiptLabel}>BFP</Text>
+              <Text style={styles.receiptValue}>{formatMoney(lastOrder.bfpCharge ?? 0)}</Text>
+            </View>
+          ) : null}
+          <View style={styles.receiptRow}>
+            <Text style={styles.receiptTotal}>Total</Text>
+            <Text style={styles.receiptTotal}>{formatMoney(lastOrder.total)}</Text>
+          </View>
+        </GlassCard>
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(280)} style={styles.actions}>
@@ -156,7 +159,7 @@ export default function OrderSuccessScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#E6EDF3',
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xxl,
@@ -179,9 +182,8 @@ const styles = StyleSheet.create({
   receipt: {
     width: '100%',
     marginTop: spacing.lg,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    borderRadius: radii.xl,
-    padding: spacing.lg,
+  },
+  receiptCard: {
     gap: 8,
   },
   receiptRow: {

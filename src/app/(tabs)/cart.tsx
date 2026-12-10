@@ -1,4 +1,3 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
@@ -7,16 +6,16 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartItemCard } from '@/components/CartItemCard';
+import { GlassCard, GlassEmptyState, GlassInput } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import { formatMoney } from '@/lib/format';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
@@ -62,61 +61,68 @@ export default function CartScreen() {
       >
         {cart.length === 0 ? (
           <View style={styles.empty}>
-            <Ionicons name="bag-outline" size={42} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>
-              {catalogStatus === 'error' ? 'Could not load medicines' : 'Your cart is empty'}
-            </Text>
-            <Text style={styles.emptyBody}>
-              {catalogStatus === 'loading'
-                ? 'Loading the catalog…'
-                : catalogStatus === 'error'
-                  ? catalogError
-                  : 'Browse medicines and add them to your cart.'}
-            </Text>
-            <PrimaryButton label="Browse products" onPress={() => router.push('/')} />
+            <GlassEmptyState
+              icon={catalogStatus === 'error' ? 'cloud-offline-outline' : 'bag-outline'}
+              title={catalogStatus === 'error' ? 'Could not load medicines' : 'Your cart is empty'}
+              message={
+                catalogStatus === 'loading'
+                  ? 'Loading the catalog…'
+                  : catalogStatus === 'error'
+                    ? catalogError
+                    : 'Browse medicines and add them to your cart.'
+              }
+              actionLabel={catalogStatus === 'loading' ? undefined : 'Browse products'}
+              onAction={catalogStatus === 'loading' ? undefined : () => router.push('/')}
+            />
           </View>
         ) : (
           <>
             {storeSwitchMessage ? <Text style={styles.emptyBody}>{storeSwitchMessage}</Text> : null}
             {quoteError ? <Text style={styles.emptyBody}>{quoteError}</Text> : null}
-            {cart.map((item) => {
-              const product = getProduct(item.productId);
-              if (!product) return null;
-              return (
-                <CartItemCard
-                  key={item.productId}
-                  product={product}
-                  quantity={item.quantity}
-                  onChangeQuantity={(qty) => setQuantity(item.productId, qty)}
-                />
-              );
-            })}
+            <GlassCard intensity="strong" padded={false} style={styles.itemsCard}>
+              {cart.map((item) => {
+                const product = getProduct(item.productId);
+                if (!product) return null;
+                return (
+                  <View key={item.productId} style={styles.itemShell}>
+                    <CartItemCard
+                      product={product}
+                      quantity={item.quantity}
+                      onChangeQuantity={(qty) => setQuantity(item.productId, qty)}
+                    />
+                  </View>
+                );
+              })}
+            </GlassCard>
 
-            <View style={[styles.promo, shadows.soft]}>
-              <Ionicons name="pricetag-outline" size={18} color={colors.textSecondary} />
-              <TextInput
-                value={code}
-                onChangeText={setCode}
-                autoCapitalize="characters"
-                placeholder="Promo code"
-                placeholderTextColor={colors.textMuted}
-                style={styles.promoInput}
-              />
-              <Pressable
-                onPress={() => {
-                  setPromoError('');
-                  void applyPromo(code).then((ok) => {
-                    if (!ok) setPromoError('Promo code not found');
-                  });
-                }}
-                style={({ pressed }) => [styles.apply, pressed && { opacity: 0.85 }]}
-              >
-                <Text style={styles.applyText}>Apply</Text>
-              </Pressable>
-            </View>
+            <GlassCard intensity="soft" style={styles.promo}>
+              <View style={styles.promoRow}>
+                <View style={styles.promoInputWrap}>
+                  <GlassInput
+                    value={code}
+                    onChangeText={setCode}
+                    autoCapitalize="characters"
+                    placeholder="Promo code"
+                    leftIcon="pricetag-outline"
+                    style={styles.promoInput}
+                  />
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setPromoError('');
+                    void applyPromo(code).then((ok) => {
+                      if (!ok) setPromoError('Promo code not found');
+                    });
+                  }}
+                  style={({ pressed }) => [styles.apply, pressed && { opacity: 0.85 }]}
+                >
+                  <Text style={styles.applyText}>Apply</Text>
+                </Pressable>
+              </View>
+            </GlassCard>
             {promoError ? <Text style={styles.emptyBody}>{promoError}</Text> : null}
 
-            <View style={[styles.summary, shadows.soft]}>
+            <GlassCard intensity="strong" style={styles.summary}>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Products</Text>
                 <Text style={styles.summaryValue}>
@@ -154,7 +160,7 @@ export default function CartScreen() {
                 <Text style={styles.totalLabel}>Total</Text>
                 <Text style={styles.totalValue}>{formatMoney(quote?.total ?? total)}</Text>
               </View>
-            </View>
+            </GlassCard>
           </>
         )}
       </ScrollView>
@@ -181,7 +187,7 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
     paddingHorizontal: spacing.xl,
@@ -217,26 +223,33 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     textAlign: 'center',
   },
+  itemsCard: {
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+    padding: spacing.sm,
+  },
+  itemShell: {
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+  },
   promo: {
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  promoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    paddingLeft: spacing.lg,
-    paddingRight: 4,
-    paddingVertical: 4,
-    gap: 8,
+    gap: spacing.sm,
+  },
+  promoInputWrap: {
+    flex: 1,
   },
   promoInput: {
     flex: 1,
     fontSize: 15,
     fontWeight: '600',
-    color: colors.text,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   apply: {
     backgroundColor: colors.primary,
@@ -249,9 +262,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   summary: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.xl,
     gap: 12,
   },
   summaryRow: {

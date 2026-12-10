@@ -1,11 +1,12 @@
 import { Haptics } from '@/lib/haptics';
 import { router } from '@/navigation/router';
 import type { RootStackParamList } from '@/navigation/types';
-import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import { StackActions, useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
   Dimensions,
+  FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -14,10 +15,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { FlatList } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CircleButton } from '@/components/CircleButton';
+import { GlassCard } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ProductVisual } from '@/components/ProductVisual';
 import { QuantityStepper } from '@/components/QuantityStepper';
@@ -31,7 +32,7 @@ import {
   type MedicineAlternative,
 } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 import type { Product, StoreAvailability } from '@/types';
 
 const { width } = Dimensions.get('window');
@@ -41,6 +42,7 @@ const ITEM_WIDTH = CARD + GAP;
 
 export default function ProductDetailScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Product'>>();
+  const navigation = useNavigation();
   const id = route.params?.id ?? '';
   const insets = useSafeAreaInsets();
   const {
@@ -54,6 +56,13 @@ export default function ProductDetailScreen() {
     refreshCatalog,
     setSelectedStoreId,
   } = useApp();
+  const goBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.dispatch(StackActions.pop(1));
+      return;
+    }
+    router.back();
+  }, [navigation]);
   const routeProduct = getProduct(id);
   const listRef = useRef<FlatList<Product>>(null);
   const [qty, setQty] = useState(1);
@@ -174,7 +183,7 @@ export default function ProductDetailScreen() {
   if (!product) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top, paddingHorizontal: 24 }]}>
-        <CircleButton icon="chevron-back" onPress={() => router.back()} />
+        <CircleButton icon="chevron-back" onPress={goBack} />
         <Text style={styles.title}>
           {catalogStatus === 'loading' && !productMissing
             ? 'Loading medicine…'
@@ -183,7 +192,7 @@ export default function ProductDetailScreen() {
               : 'Loading medicine…'}
         </Text>
         {productMissing ? (
-          <PrimaryButton label="Go back" onPress={() => router.back()} style={{ marginTop: 16 }} />
+          <PrimaryButton label="Go back" onPress={goBack} style={{ marginTop: 16 }} />
         ) : null}
       </View>
     );
@@ -192,9 +201,9 @@ export default function ProductDetailScreen() {
   const liked = favorites.includes(product.id);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <CircleButton icon="chevron-back" onPress={() => router.back()} />
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]} pointerEvents="box-none">
+        <CircleButton icon="chevron-back" onPress={goBack} />
         <Text style={styles.brand}>Hera</Text>
         <CircleButton
           icon="bag-outline"
@@ -203,7 +212,11 @@ export default function ProductDetailScreen() {
         />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: Math.max(insets.top, 12) + 56, paddingBottom: 120 }}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+      >
         <FlatList
           ref={listRef}
           data={products}
@@ -225,14 +238,14 @@ export default function ProductDetailScreen() {
           contentContainerStyle={styles.carousel}
           renderItem={({ item }) => (
             <View style={styles.itemWrap}>
-              <View style={[styles.visualCard, shadows.soft, { width: CARD }]}>
+              <GlassCard padded={false} intensity="strong" style={[styles.visualCard, { width: CARD }]}>
                 <ProductVisual product={item} style={styles.visual} />
                 {item.id === product.id ? (
                   <Pressable
                     onPress={() => {
                       void toggleFavorite(product.id);
                     }}
-                    style={[styles.heart, shadows.soft]}
+                    style={styles.heart}
                   >
                     <Ionicons
                       name={liked ? 'heart' : 'heart-outline'}
@@ -241,7 +254,7 @@ export default function ProductDetailScreen() {
                     />
                   </Pressable>
                 ) : null}
-              </View>
+              </GlassCard>
             </View>
           )}
         />
@@ -330,7 +343,7 @@ export default function ProductDetailScreen() {
           </View>
           {notifyMsg ? <Text style={styles.notifyMsg}>{notifyMsg}</Text> : null}
           {showStores ? (
-            <View style={styles.storeList}>
+            <GlassCard intensity="strong" style={styles.storeList}>
               <Text style={styles.storeTitle}>Nearby store availability</Text>
               {availability.length === 0 ? (
                 <Text style={styles.unitPrice}>No other stores found for this medicine.</Text>
@@ -355,10 +368,10 @@ export default function ProductDetailScreen() {
                   </Pressable>
                 ))
               )}
-            </View>
+            </GlassCard>
           ) : null}
 
-          <View style={styles.altBlock}>
+          <GlassCard intensity="soft" style={styles.altBlock}>
             <Text style={styles.storeTitle}>Same formula / Alternatives</Text>
             <Text style={styles.unitPrice}>
               {altsSafety ||
@@ -390,11 +403,14 @@ export default function ProductDetailScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </GlassCard>
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <GlassCard
+        intensity="strong"
+        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}
+      >
         <PrimaryButton
           label={
             product.rxRequired && product.inStock
@@ -415,7 +431,7 @@ export default function ProductDetailScreen() {
             }
           }}
         />
-      </View>
+      </GlassCard>
     </View>
   );
 }
@@ -423,14 +439,20 @@ export default function ProductDetailScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    zIndex: 100,
+    elevation: 100,
   },
   brand: {
     fontSize: 18,
@@ -444,9 +466,7 @@ const styles = StyleSheet.create({
     width: ITEM_WIDTH,
   },
   visualCard: {
-    borderRadius: radii.xl,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
   },
   visual: {
     minHeight: 340,
@@ -459,7 +479,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glassStrong,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -473,7 +495,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#D0D0D0',
+    backgroundColor: colors.glassTint,
   },
   dotActive: {
     backgroundColor: colors.text,
@@ -549,9 +571,6 @@ const styles = StyleSheet.create({
   },
   storeList: {
     marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
     gap: 10,
   },
   storeTitle: {
@@ -599,10 +618,11 @@ const styles = StyleSheet.create({
   },
   footer: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: spacing.lg,
+    right: spacing.lg,
     bottom: 0,
-    paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
   },
 });

@@ -27,7 +27,9 @@ android {
         versionCode 1
         versionName "1.0"
         // false = load embedded bundle (stable on device). true = Metro Fast Refresh.
-        buildConfigField "boolean", "HERA_USE_METRO", "true"
+        // Keep false on disk-constrained / slow emulators — Metro cold load caused ANR
+        // ("Hera isn't responding") when the JS bundle timed out after 60s.
+        buildConfigField "boolean", "HERA_USE_METRO", "false"
 
         externalNativeBuild {
             cmake {
