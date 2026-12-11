@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { BlurView } from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
@@ -42,7 +42,7 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
   }));
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 12, 4) }]}>
       <View style={[styles.barShell, shadows.float]}>
         {Platform.OS === 'ios' ? (
           <BlurView blurType="light" blurAmount={24} style={StyleSheet.absoluteFill} />
@@ -125,10 +125,6 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
 
 const styles = StyleSheet.create({
   wrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     alignItems: 'center',
     paddingHorizontal: 18,
   },
@@ -137,7 +133,7 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     height: 78,
     borderRadius: 28,
-    overflow: 'hidden',
+    overflow: 'visible',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: colors.borderGlass,
@@ -146,6 +142,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: Platform.OS === 'ios' ? colors.glassSoft : colors.glassStrong,
     borderRadius: 28,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
@@ -186,7 +183,7 @@ const styles = StyleSheet.create({
   },
   scanPress: {
     alignItems: 'center',
-    marginTop: -18,
+    marginTop: -10,
   },
   scanBtn: {
     width: 56,
@@ -204,7 +201,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   badge: {
-    position: 'absolute',
     top: -2,
     right: 2,
     minWidth: 16,
@@ -221,3 +217,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+
+
+

@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -215,7 +215,7 @@ export default function SearchScreen() {
         </GlassCard>
       ) : null}
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -236,7 +236,7 @@ export default function SearchScreen() {
       </ScrollView>
 
       {companies.length ? (
-        <ScrollView
+        <ScrollView style={styles.filterRow}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
@@ -253,7 +253,7 @@ export default function SearchScreen() {
         </ScrollView>
       ) : null}
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -269,7 +269,7 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -285,10 +285,10 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.filters, { marginBottom: spacing.md }]}
+        contentContainerStyle={styles.filters}
       >
         <FilterChip label="Any stock" active={stock === 'all'} onPress={() => setStock('all')} />
         <FilterChip label="In stock" active={stock === 'in'} onPress={() => setStock('in')} />
@@ -297,9 +297,9 @@ export default function SearchScreen() {
 
       <Text style={styles.count}>
         {status === 'loading'
-          ? 'Filtering…'
+          ? 'Filteringâ€¦'
           : `${results.length} product${results.length === 1 ? '' : 's'}${
-              activeFilters.length ? ` · ${activeFilters.join(' · ')}` : ''
+              activeFilters.length ? ` Â· ${activeFilters.join(' Â· ')}` : ''
             }`}
       </Text>
 
@@ -309,7 +309,7 @@ export default function SearchScreen() {
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           status === 'loading' ? (
-            <Text style={styles.empty}>Loading medicines…</Text>
+            <Text style={styles.empty}>Loading medicinesâ€¦</Text>
           ) : (
             <GlassEmptyState
               icon={status === 'error' ? 'cloud-offline-outline' : 'search-outline'}
@@ -326,14 +326,14 @@ export default function SearchScreen() {
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(`/product/${item.id}`)}>
-            <GlassCard intensity="soft" style={styles.row}>
+            <GlassCard intensity="soft" contentStyle={styles.row}>
               <ProductVisual product={item} compact style={styles.thumb} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{item.name}</Text>
                 <Text style={styles.meta}>
-                  {[item.genericName || item.brand, item.strength, item.unitLabel].filter(Boolean).join(' · ')}
-                  {item.inStock ? '' : ' · Out of stock'}
-                  {item.rxRequired ? ' · Rx' : ''}
+                  {[item.genericName || item.brand, item.strength, item.unitLabel].filter(Boolean).join(' Â· ')}
+                  {item.inStock ? '' : ' Â· Out of stock'}
+                  {item.rxRequired ? ' Â· Rx' : ''}
                 </Text>
                 <Text style={styles.price}>{formatMoney(item.price)}</Text>
               </View>
@@ -434,15 +434,25 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '600',
   },
+  filterRow: {
+    height: 40,
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 2,
+  },
   filters: {
     paddingHorizontal: spacing.xl,
     gap: 8,
-    paddingBottom: 8,
+    alignItems: 'center',
   },
   chip: {
+    height: 32,
+    minWidth: 64,
     maxWidth: 220,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    flexShrink: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
     borderRadius: radii.pill,
     backgroundColor: colors.glassStrong,
     borderWidth: StyleSheet.hairlineWidth * 2,
@@ -454,7 +464,9 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 13,
+    lineHeight: 16,
     fontWeight: '600',
+    includeFontPadding: false,
     color: colors.text,
   },
   chipTextActive: {
@@ -502,3 +514,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 });
+
+
+

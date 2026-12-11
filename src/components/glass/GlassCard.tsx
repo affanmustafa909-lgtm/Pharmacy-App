@@ -1,4 +1,4 @@
-import { BlurView } from '@react-native-community/blur';
+﻿import { BlurView } from '@react-native-community/blur';
 import React from 'react';
 import {
   Platform,
@@ -13,6 +13,7 @@ import { colors, radii, shadows } from '@/theme';
 type Props = {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
   intensity?: 'soft' | 'strong';
   padded?: boolean;
   blur?: boolean;
@@ -21,6 +22,7 @@ type Props = {
 export function GlassCard({
   children,
   style,
+  contentStyle,
   intensity = 'soft',
   padded = true,
   blur = true,
@@ -38,6 +40,7 @@ export function GlassCard({
           styles.fill,
           { backgroundColor: Platform.OS === 'ios' && blur ? fill : colors.glassStrong },
           padded && styles.padded,
+          contentStyle,
         ]}
       >
         {children}
@@ -54,9 +57,13 @@ const styles = StyleSheet.create({
     borderColor: colors.borderGlass,
   },
   fill: {
+    width: '100%',
+    flex: 1,
     borderRadius: radii.xl,
   },
   padded: {
     padding: 16,
   },
 });
+
+

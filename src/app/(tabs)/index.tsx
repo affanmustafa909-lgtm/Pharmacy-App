@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback } from 'react';
@@ -68,7 +68,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 8, paddingBottom: 120 },
+          { paddingTop: Math.max(insets.top, 24) + 12, paddingBottom: 190 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >

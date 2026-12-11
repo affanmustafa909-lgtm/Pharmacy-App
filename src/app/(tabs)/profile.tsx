@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -47,18 +47,18 @@ export default function ProfileScreen() {
     >
       <Text style={styles.title}>Profile</Text>
 
-      <GlassCard intensity="strong" style={styles.card}>
+      <GlassCard intensity="strong" contentStyle={styles.cardContent}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.name}>{user?.name ?? 'Loading…'}</Text>
+          <Text style={styles.name}>{user?.name ?? 'Loadingâ€¦'}</Text>
           <Text style={styles.meta}>{user?.email ?? ''}</Text>
           <Text style={styles.meta}>{user?.phone || user?.city || ''}</Text>
         </View>
       </GlassCard>
 
-      <GlassCard intensity="soft" padded={false} style={styles.stats}>
+      <GlassCard intensity="soft" padded={false} style={styles.stats} contentStyle={styles.statsContent}>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{favorites.length}</Text>
           <Text style={styles.statLabel}>Favorites</Text>
@@ -75,7 +75,7 @@ export default function ProfileScreen() {
         </View>
       </GlassCard>
 
-      <GlassCard intensity="soft" style={styles.address}>
+      <GlassCard intensity="soft" style={styles.address} contentStyle={styles.addressContent}>
         <View style={styles.homeIcon}>
           <Ionicons name="home" size={16} color={colors.accentDark} />
         </View>
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginBottom: spacing.lg,
   },
-  card: {
+  cardContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -176,7 +176,10 @@ const styles = StyleSheet.create({
   },
   stats: {
     marginTop: spacing.lg,
+  },
+  statsContent: {
     flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: spacing.lg,
   },
   stat: {
@@ -199,6 +202,8 @@ const styles = StyleSheet.create({
   },
   address: {
     marginTop: spacing.lg,
+  },
+  addressContent: {
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
