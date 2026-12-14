@@ -1,0 +1,24 @@
+diff --git a/node_modules/react-native-gesture-handler/android/build.gradle b/node_modules/react-native-gesture-handler/android/build.gradle
+index 77dc57e..c7f2fb6 100644
+--- a/node_modules/react-native-gesture-handler/android/build.gradle
++++ b/node_modules/react-native-gesture-handler/android/build.gradle
+@@ -177,6 +177,7 @@ android {
+                 arguments "-DREACT_NATIVE_DIR=${REACT_NATIVE_DIR}",
+                         "-DRNGH_USE_WORKLETS=${shouldUseRuntimeFromWorklets()}",
+                         "-DANDROID_STL=c++_shared",
++                        "-DCMAKE_ANDROID_STL_TYPE=c++_shared",
+                         "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                 abiFilters(*reactNativeArchitectures())
+             }
+diff --git a/node_modules/react-native-gesture-handler/android/src/main/jni/CMakeLists.txt b/node_modules/react-native-gesture-handler/android/src/main/jni/CMakeLists.txt
+index 3fc10f2..de9ef19 100644
+--- a/node_modules/react-native-gesture-handler/android/src/main/jni/CMakeLists.txt
++++ b/node_modules/react-native-gesture-handler/android/src/main/jni/CMakeLists.txt
+@@ -41,6 +41,7 @@ target_link_libraries(
+   ReactAndroid::reactnative
+   ReactAndroid::jsi
+   fbjni::fbjni
++  c++_shared
+ )
+ 
+ if(RNGH_USE_WORKLETS)

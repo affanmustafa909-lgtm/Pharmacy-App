@@ -1,0 +1,12 @@
+diff --git a/node_modules/react-native-vision-camera/android/CMakeLists.txt b/node_modules/react-native-vision-camera/android/CMakeLists.txt
+index 17097c1..6ac45d5 100644
+--- a/node_modules/react-native-vision-camera/android/CMakeLists.txt
++++ b/node_modules/react-native-vision-camera/android/CMakeLists.txt
+@@ -57,6 +57,7 @@ target_include_directories(
+ # Link everything together
+ target_link_libraries(
+         ${PACKAGE_NAME}
++        c++_shared                          # <-- NDK libc++
+         ${LOG_LIB}                          # <-- Logcat logger
+         android                             # <-- Android JNI core
+         ReactAndroid::jsi                   # <-- RN: JSI
