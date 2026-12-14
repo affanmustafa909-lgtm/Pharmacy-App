@@ -13,7 +13,7 @@ import Animated, {
 
 import { useApp } from '../context/AppContext';
 import { formatMoney } from '../lib/format';
-import { colors, radii, shadows } from '../theme';
+import { colors, gradients, radii, shadows } from '../theme';
 import type { Product } from '../types';
 
 const TONE_MAP: Record<Product['cardTone'], string> = {
@@ -59,7 +59,6 @@ export function ProductCard({ product, width = 270 }: Props) {
         { width, backgroundColor: TONE_MAP[product.cardTone] },
       ]}
     >
-      {/* Picture fills the whole card — same imageFallback cascade as ProductVisual */}
       {imageSource ? (
         <Image
           source={imageSource}
@@ -76,10 +75,12 @@ export function ProductCard({ product, width = 270 }: Props) {
       ) : null}
 
       <LinearGradient
-        colors={['transparent', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.92)']}
-        locations={[0.45, 0.72, 1]}
+        colors={[...gradients.productFade]}
+        locations={[0.4, 0.7, 1]}
         style={styles.fade}
       />
+
+      <View style={styles.glassPlate} />
 
       <Pressable
         onPress={() => {
@@ -97,7 +98,6 @@ export function ProductCard({ product, width = 270 }: Props) {
         />
       </Pressable>
 
-      {/* Name + price written on the card */}
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
           {product.name}
@@ -120,6 +120,12 @@ export function ProductCard({ product, width = 270 }: Props) {
         <Animated.View
           style={[styles.add, inCart && styles.added, shadows.soft, addStyle]}
         >
+          <LinearGradient
+            colors={[...gradients.primaryCta]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <Ionicons
             name={inCart ? 'checkmark' : 'add'}
             size={18}
@@ -138,6 +144,8 @@ const styles = StyleSheet.create({
     marginRight: 16,
     overflow: 'hidden',
     position: 'relative',
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
   },
   image: {
     ...StyleSheet.absoluteFill,
@@ -147,6 +155,17 @@ const styles = StyleSheet.create({
   fade: {
     ...StyleSheet.absoluteFill,
   },
+  glassPlate: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    height: 78,
+    borderRadius: radii.lg,
+    backgroundColor: colors.glassSoft,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
+  },
   heart: {
     position: 'absolute',
     top: 14,
@@ -154,16 +173,18 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: colors.glassStrong,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
   info: {
     position: 'absolute',
-    left: 16,
-    right: 64,
-    bottom: 16,
+    left: 22,
+    right: 70,
+    bottom: 24,
     zIndex: 2,
   },
   name: {
@@ -179,19 +200,20 @@ const styles = StyleSheet.create({
   },
   addHit: {
     position: 'absolute',
-    right: 14,
-    bottom: 16,
+    right: 20,
+    bottom: 24,
     zIndex: 3,
   },
   add: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.primary,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.primary,
   },
   added: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentDark,
   },
 });

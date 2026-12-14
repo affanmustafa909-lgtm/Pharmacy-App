@@ -11,7 +11,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing, typography, radii, shadows } from '@/theme';
+import { GlassCard } from '@/components/glass';
+import { colors, spacing, typography, shadows, gradients } from '@/theme';
 
 type Props = {
   title: string;
@@ -26,11 +27,13 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
   return (
     <View style={styles.screen}>
       <LinearGradient
-        colors={['#E2F5F0', '#F8FCFB', '#FFFFFF']}
+        colors={[...gradients.authHero]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
+      <View style={styles.orbTop} />
+      <View style={styles.orbMid} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -48,7 +51,13 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.duration(420)} style={styles.brandBlock}>
-            <View style={styles.brandMark}>
+            <View style={[styles.brandMark, shadows.soft]}>
+              <LinearGradient
+                colors={[...gradients.primaryCta]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.brandMarkText}>H</Text>
             </View>
             <Text style={styles.brand}>Hera</Text>
@@ -59,8 +68,10 @@ export function AuthShell({ title, subtitle, children, footer }: Props) {
             </View>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(90).duration(420)} style={styles.body}>
-            {children}
+          <Animated.View entering={FadeInDown.delay(90).duration(420)}>
+            <GlassCard style={styles.bodyCard} intensity="strong">
+              {children}
+            </GlassCard>
           </Animated.View>
 
           {footer ? (
@@ -82,6 +93,24 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  orbTop: {
+    position: 'absolute',
+    top: -40,
+    right: -20,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(0,168,150,0.12)',
+  },
+  orbMid: {
+    position: 'absolute',
+    top: '42%',
+    left: -50,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(21,158,150,0.08)',
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.xl,
@@ -96,11 +125,11 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: colors.primary,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 5,
-    ...shadows.soft,
+    backgroundColor: colors.primary,
   },
   brandMarkText: {
     color: '#FFFFFF',
@@ -133,14 +162,8 @@ const styles = StyleSheet.create({
     maxWidth: 320,
     color: colors.textSecondary,
   },
-  body: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.xl,
+  bodyCard: {
     gap: spacing.lg,
-    borderWidth: 1,
-    borderColor: '#E5F1ED',
-    ...shadows.soft,
   },
   footer: {
     alignItems: 'center',

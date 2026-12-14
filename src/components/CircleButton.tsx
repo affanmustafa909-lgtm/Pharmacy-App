@@ -1,13 +1,7 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import React from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { TouchableOpacity } from 'react-native-gesture-handler';
 
 import { colors, shadows } from '../theme';
 
@@ -35,9 +29,12 @@ export function CircleButton({
   style,
 }: Props) {
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
-      style={({ pressed }) => [
+      activeOpacity={0.82}
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      accessibilityRole="button"
+      style={[
         styles.base,
         shadows.soft,
         {
@@ -45,11 +42,9 @@ export function CircleButton({
           height: size,
           borderRadius: size / 2,
           backgroundColor,
-          opacity: pressed ? 0.85 : 1,
         },
         style,
       ]}
-      hitSlop={8}
     >
       <Ionicons name={icon} size={iconSize} color={iconColor} />
       {showDot ? <View style={styles.redDot} /> : null}
@@ -58,7 +53,7 @@ export function CircleButton({
           <Text style={styles.countText}>{badgeCount > 9 ? '9+' : badgeCount}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 

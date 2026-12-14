@@ -5,11 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GlassCard, GlassEmptyState } from '@/components/glass';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
 import { buyAgain, createReorderReminder, loadMyOrders, loadMyReviews } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 
 type OrderRow = Awaited<ReturnType<typeof loadMyOrders>>[number];
 
@@ -153,7 +154,11 @@ export default function OrdersScreen() {
           </View>
         ) : null}
         {status === 'ready' && orders.length === 0 ? (
-          <Text style={styles.meta}>No orders yet.</Text>
+          <GlassEmptyState
+            icon="receipt-outline"
+            title="No orders yet"
+            message="Your pharmacy orders will appear here after checkout."
+          />
         ) : null}
         {orders.map((order) => {
           const reviewable = isReviewableStatus(order.status);
@@ -163,7 +168,7 @@ export default function OrdersScreen() {
             order.status !== 'delivered' &&
             order.status !== 'collected';
           return (
-            <View key={order.id} style={[styles.card, shadows.soft]}>
+            <GlassCard key={order.id} intensity="strong" style={styles.card}>
               <Text style={styles.kicker}>{order.id}</Text>
               <Text style={styles.title}>{order.storeName}</Text>
               <Text style={styles.meta}>
@@ -270,7 +275,7 @@ export default function OrdersScreen() {
                   </Pressable>
                 )
               ) : null}
-            </View>
+            </GlassCard>
           );
         })}
       </ScrollView>
@@ -279,9 +284,9 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.xl, gap: 12, paddingBottom: 40 },
-  card: { backgroundColor: colors.surface, borderRadius: radii.xl, padding: spacing.lg, gap: 6 },
+  card: { gap: 6 },
   kicker: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   title: { fontSize: 17, fontWeight: '700', color: colors.text },
   meta: { color: colors.textSecondary, fontSize: 13 },

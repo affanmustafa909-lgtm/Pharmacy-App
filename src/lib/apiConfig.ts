@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
  *
  * Do not invent a domain here.
  */
-export const PRODUCTION_API_BASE_URL = '';
+export const PRODUCTION_API_BASE_URL = 'https://hera-api-production-fd853786.up.railway.app';
 
 /**
  * Optional local Wi-Fi API origin for **development only** (e.g. `http://192.168.x.x:4000`).

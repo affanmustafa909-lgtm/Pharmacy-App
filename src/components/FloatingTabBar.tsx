@@ -1,6 +1,7 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { BlurView } from '@react-native-community/blur';
+import LinearGradient from 'react-native-linear-gradient';
 import { router } from '@/navigation/router';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -12,7 +13,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../context/AppContext';
-import { colors, shadows } from '../theme';
+import { colors, gradients, shadows } from '../theme';
 import { ScanGlyph } from './ScanGlyph';
 
 const TABS: {
@@ -41,10 +42,10 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
   }));
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 12, 4) }]}>
       <View style={[styles.barShell, shadows.float]}>
         {Platform.OS === 'ios' ? (
-          <BlurView blurType="light" blurAmount={20} style={StyleSheet.absoluteFill} />
+          <BlurView blurType="light" blurAmount={24} style={StyleSheet.absoluteFill} />
         ) : null}
         <View style={styles.barFill} />
 
@@ -65,6 +66,12 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
                     style={styles.scanPress}
                   >
                     <Animated.View style={[styles.scanBtn, shadows.medium, scanStyle]}>
+                      <LinearGradient
+                        colors={[...gradients.primaryCta]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
                       <ScanGlyph size={22} color="#FFFFFF" />
                     </Animated.View>
                     <Text style={styles.scanLabel}>{tab.label}</Text>
@@ -98,7 +105,7 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
                   <Ionicons
                     name={focused ? tab.activeIcon : tab.icon}
                     size={20}
-                    color={focused ? colors.text : '#9A9A9E'}
+                    color={focused ? colors.primary : colors.tabInactive}
                   />
                   {tab.name === 'cart' && cartCount > 0 ? (
                     <View style={styles.badge}>
@@ -118,10 +125,6 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
 
 const styles = StyleSheet.create({
   wrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     alignItems: 'center',
     paddingHorizontal: 18,
   },
@@ -132,11 +135,14 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'visible',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
   },
   barFill: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: Platform.OS === 'ios' ? colors.glassSoft : colors.glassStrong,
     borderRadius: 28,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
@@ -164,11 +170,11 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 10,
-    color: '#9A9A9E',
+    color: colors.tabInactive,
     fontWeight: '600',
   },
   labelActive: {
-    color: colors.text,
+    color: colors.primary,
   },
   scanSlot: {
     width: 72,
@@ -177,12 +183,13 @@ const styles = StyleSheet.create({
   },
   scanPress: {
     alignItems: 'center',
-    marginTop: -18,
+    marginTop: -10,
   },
   scanBtn: {
     width: 56,
     height: 56,
     borderRadius: 28,
+    overflow: 'hidden',
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -194,13 +201,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   badge: {
-    position: 'absolute',
     top: -2,
     right: 2,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.accentDark,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
@@ -211,3 +217,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+
+
+

@@ -68,9 +68,9 @@ const styles = StyleSheet.create({
   field: {
     minHeight: 54,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
+    backgroundColor: colors.glassStrong,
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -8,12 +8,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CircleButton } from '@/components/CircleButton';
+import { GlassCard, GlassEmptyState, GlassInput } from '@/components/glass';
 import { ProductVisual } from '@/components/ProductVisual';
 import { useApp } from '@/context/AppContext';
 import { formatMoney } from '@/lib/format';
@@ -26,14 +26,22 @@ import {
   loadSuggestions,
   lookupProductByCode,
 } from '@/lib/api';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
 import type { Pharmacy, Product, SearchSuggestion } from '@/types';
 
 type StockFilter = 'all' | 'in' | 'out';
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { refreshCatalog, selectedStoreId } = useApp();
+  const goBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    router.back();
+  }, [navigation]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [company, setCompany] = useState<string | null>(null);
@@ -165,53 +173,53 @@ export default function SearchScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <CircleButton icon="close" onPress={() => router.back()} />
-        <View style={[styles.searchBar, shadows.soft]}>
-          <Ionicons name="search" size={18} color={colors.textSecondary} />
-          <TextInput
+        <CircleButton icon="close" onPress={goBack} />
+        <View style={styles.searchFieldWrap}>
+          <GlassInput
             autoFocus
             value={query}
             onChangeText={setQuery}
             placeholder="Search brand or generic name..."
-            placeholderTextColor={colors.textMuted}
-            style={styles.input}
+            leftIcon="search"
+            style={styles.compactInput}
           />
         </View>
         <CircleButton icon="scan-outline" onPress={() => router.push('/scan')} />
       </View>
 
-      <View style={[styles.searchBar, shadows.soft, styles.barcodeBar]}>
-        <Ionicons name="barcode-outline" size={18} color={colors.textSecondary} />
-        <TextInput
+      <View style={styles.barcodeBar}>
+        <View style={styles.barcodeInputWrap}>
+          <GlassInput
           value={barcode}
           onChangeText={setBarcode}
           onSubmitEditing={() => void runBarcodeLookup()}
           placeholder="Enter barcode / QR / SKU"
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
+          leftIcon="barcode-outline"
           returnKeyType="search"
-        />
-        <Pressable onPress={() => void runBarcodeLookup()}>
+          style={styles.compactInput}
+          />
+        </View>
+        <Pressable onPress={() => void runBarcodeLookup()} style={styles.lookupPress}>
           <Text style={styles.lookupBtn}>Go</Text>
         </Pressable>
       </View>
 
       {suggestions.length > 0 && query.trim() ? (
-        <View style={styles.suggestBox}>
-          {suggestions.map((item) => (
+        <GlassCard padded={false} intensity="strong" style={styles.suggestBox}>
+          {suggestions.map((item, index) => (
             <Pressable
               key={`${item.type}-${item.label}`}
               onPress={() => setQuery(item.q)}
-              style={styles.suggestRow}
+              style={[styles.suggestRow, index < suggestions.length - 1 && styles.suggestBorder]}
             >
               <Text style={styles.suggestType}>{item.type}</Text>
               <Text style={styles.suggestLabel}>{item.label}</Text>
             </Pressable>
           ))}
-        </View>
+        </GlassCard>
       ) : null}
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -232,7 +240,7 @@ export default function SearchScreen() {
       </ScrollView>
 
       {companies.length ? (
-        <ScrollView
+        <ScrollView style={styles.filterRow}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
@@ -249,7 +257,7 @@ export default function SearchScreen() {
         </ScrollView>
       ) : null}
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -265,7 +273,7 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
@@ -281,10 +289,10 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView
+      <ScrollView style={styles.filterRow}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.filters, { marginBottom: spacing.md }]}
+        contentContainerStyle={styles.filters}
       >
         <FilterChip label="Any stock" active={stock === 'all'} onPress={() => setStock('all')} />
         <FilterChip label="In stock" active={stock === 'in'} onPress={() => setStock('in')} />
@@ -293,9 +301,9 @@ export default function SearchScreen() {
 
       <Text style={styles.count}>
         {status === 'loading'
-          ? 'Filtering…'
+          ? 'Filteringâ€¦'
           : `${results.length} product${results.length === 1 ? '' : 's'}${
-              activeFilters.length ? ` · ${activeFilters.join(' · ')}` : ''
+              activeFilters.length ? ` Â· ${activeFilters.join(' Â· ')}` : ''
             }`}
       </Text>
 
@@ -304,15 +312,21 @@ export default function SearchScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {status === 'loading'
-              ? 'Loading medicines…'
-              : status === 'error'
-                ? error
-                : query || activeFilters.length
-                  ? 'No products match these filters.'
-                  : 'No medicines are available right now.'}
-          </Text>
+          status === 'loading' ? (
+            <Text style={styles.empty}>Loading medicinesâ€¦</Text>
+          ) : (
+            <GlassEmptyState
+              icon={status === 'error' ? 'cloud-offline-outline' : 'search-outline'}
+              title={status === 'error' ? 'Could not load results' : 'No matches'}
+              message={
+                status === 'error'
+                  ? error
+                  : query || activeFilters.length
+                    ? 'No products match these filters.'
+                    : 'No medicines are available right now.'
+              }
+            />
+          )
         }
         renderItem={({ item }) => (
           <Pressable
@@ -350,7 +364,7 @@ function FilterChip({
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, shadows.soft, active && styles.chipActive]}
+      style={[styles.chip, active && styles.chipActive]}
     >
       <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
         {label}
@@ -362,7 +376,7 @@ function FilterChip({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
     flexDirection: 'row',
@@ -370,46 +384,48 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
+    zIndex: 20,
+    elevation: 20,
   },
-  searchBar: {
+  searchFieldWrap: {
     flex: 1,
-    height: 48,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 8,
+  },
+  compactInput: {
+    paddingVertical: 10,
+    fontSize: 15,
   },
   barcodeBar: {
     marginHorizontal: spacing.xl,
     marginBottom: 8,
-    flex: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  barcodeInputWrap: {
+    flex: 1,
+  },
+  lookupPress: {
+    paddingHorizontal: 4,
+    paddingVertical: 8,
   },
   lookupBtn: {
     color: colors.accentDark,
     fontWeight: '700',
   },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.text,
-  },
   suggestBox: {
     marginHorizontal: spacing.xl,
     marginBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
   },
   suggestRow: {
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
     flexDirection: 'row',
     gap: 10,
     alignItems: 'center',
+  },
+  suggestBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderGlass,
   },
   suggestType: {
     fontSize: 11,
@@ -424,24 +440,39 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '600',
   },
+  filterRow: {
+    height: 40,
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 2,
+  },
   filters: {
     paddingHorizontal: spacing.xl,
     gap: 8,
-    paddingBottom: 8,
+    alignItems: 'center',
   },
   chip: {
+    height: 32,
+    minWidth: 64,
     maxWidth: 220,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    flexShrink: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 12,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glassStrong,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
   },
   chipActive: {
     backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
     fontSize: 13,
+    lineHeight: 16,
     fontWeight: '600',
+    includeFontPadding: false,
     color: colors.text,
   },
   chipTextActive: {
@@ -463,8 +494,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
     padding: spacing.md,
   },
   thumb: {
@@ -491,3 +520,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 });
+
+
+

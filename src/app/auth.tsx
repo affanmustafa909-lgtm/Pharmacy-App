@@ -9,17 +9,17 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CapsuleHero } from '@/components/CapsuleHero';
+import { GlassCard, GlassInput } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { forgotPassword, resetPassword, type ApiError } from '@/lib/api';
 import { loadAuthProviders, type AuthProviders } from '@/lib/authProviders';
 import type { AuthStackParamList } from '@/navigation/types';
-import { colors, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
 type Mode = 'forgot' | 'reset';
 
@@ -44,7 +44,6 @@ export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState(route.params?.email ?? '');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -168,96 +167,88 @@ export default function ForgotPasswordScreen() {
 
         <CapsuleHero />
 
-        {!providers.password ? (
-          <Text style={styles.info}>Password reset is currently unavailable for this build.</Text>
-        ) : null}
+        <GlassCard intensity="strong" style={styles.formCard}>
+          {!providers.password ? (
+            <Text style={styles.info}>Password reset is currently unavailable for this build.</Text>
+          ) : null}
 
-        <Text style={styles.label}>Email</Text>
-        <TextInput
-          style={[styles.input, fieldErrors.email ? styles.inputError : null]}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="you@email.com"
-          placeholderTextColor={colors.textMuted}
-          editable={mode === 'forgot'}
-        />
-        {fieldErrors.email ? <Text style={styles.fieldError}>{fieldErrors.email}</Text> : null}
+          <GlassInput
+            label="Email"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@email.com"
+            editable={mode === 'forgot'}
+            error={fieldErrors.email}
+          />
 
-        {mode === 'reset' ? (
-          <>
-            <Text style={styles.label}>Reset code</Text>
-            <TextInput
-              style={[styles.input, fieldErrors.code ? styles.inputError : null]}
-              keyboardType="number-pad"
-              value={code}
-              onChangeText={setCode}
-              placeholder="6-digit code"
-              placeholderTextColor={colors.textMuted}
-            />
-            {fieldErrors.code ? <Text style={styles.fieldError}>{fieldErrors.code}</Text> : null}
-            {otpSecondsLeft > 0 ? (
-              <Text style={styles.meta}>Code expires in {otpSecondsLeft}s</Text>
-            ) : null}
+          {mode === 'reset' ? (
+            <>
+              <GlassInput
+                label="Reset code"
+                keyboardType="number-pad"
+                value={code}
+                onChangeText={setCode}
+                placeholder="6-digit code"
+                error={fieldErrors.code}
+              />
+              {otpSecondsLeft > 0 ? (
+                <Text style={styles.meta}>Code expires in {otpSecondsLeft}s</Text>
+              ) : null}
 
-            <Text style={styles.label}>New password</Text>
-            <View style={styles.passwordRow}>
-              <TextInput
-                style={[styles.input, styles.passwordInput, fieldErrors.password ? styles.inputError : null]}
-                secureTextEntry={!showPassword}
+              <GlassInput
+                label="New password"
+                secureToggle
                 value={password}
                 onChangeText={setPassword}
                 placeholder="8+ characters"
-                placeholderTextColor={colors.textMuted}
+                error={fieldErrors.password}
               />
-              <Pressable style={styles.eyeBtn} onPress={() => setShowPassword((v) => !v)}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.text} />
-              </Pressable>
-            </View>
-            {fieldErrors.password ? <Text style={styles.fieldError}>{fieldErrors.password}</Text> : null}
-          </>
-        ) : null}
+            </>
+          ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {info ? <Text style={styles.info}>{info}</Text> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {info ? <Text style={styles.info}>{info}</Text> : null}
 
-        <PrimaryButton
-          label={mode === 'forgot' ? 'Send reset code' : 'Update password'}
-          loading={loading}
-          disabled={loading || !providers.password}
-          onPress={() => {
-            void finish();
-          }}
-        />
-
-        {mode === 'reset' ? (
-          <Pressable
-            style={{ marginTop: 12 }}
+          <PrimaryButton
+            label={mode === 'forgot' ? 'Send reset code' : 'Update password'}
+            loading={loading}
+            disabled={loading || !providers.password}
             onPress={() => {
-              setMode('forgot');
-              setCode('');
-              setPassword('');
-              setOtpExpiresAt(null);
-              setError('');
-              setInfo('');
+              void finish();
             }}
-          >
-            <Text style={styles.link}>Request a new code</Text>
-          </Pressable>
-        ) : (
-          <Pressable style={{ marginTop: 12 }} onPress={() => navigation.navigate('SignIn')}>
-            <Text style={styles.link}>Back to sign in</Text>
-          </Pressable>
-        )}
+          />
+
+          {mode === 'reset' ? (
+            <Pressable
+              style={{ marginTop: 12 }}
+              onPress={() => {
+                setMode('forgot');
+                setCode('');
+                setPassword('');
+                setOtpExpiresAt(null);
+                setError('');
+                setInfo('');
+              }}
+            >
+              <Text style={styles.link}>Request a new code</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={{ marginTop: 12 }} onPress={() => navigation.navigate('SignIn')}>
+              <Text style={styles.link}>Back to sign in</Text>
+            </Pressable>
+          )}
+        </GlassCard>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: 'transparent' },
+  formCard: { gap: 12, marginTop: spacing.sm },
   header: {
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -271,21 +262,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 12, gap: 8 },
   title: { ...typography.hero, fontSize: 28, marginBottom: 4 },
   subtitle: { color: colors.textSecondary, marginBottom: 8, lineHeight: 20 },
-  label: { fontWeight: '600', color: colors.text, fontSize: 13, marginTop: 8 },
-  input: {
-    height: 48,
-    borderRadius: 13,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    color: colors.text,
-  },
-  inputError: { borderColor: colors.danger },
-  passwordRow: { position: 'relative', justifyContent: 'center' },
-  passwordInput: { paddingRight: 44 },
-  eyeBtn: { position: 'absolute', right: 12, height: 48, justifyContent: 'center' },
-  fieldError: { color: colors.danger, fontSize: 12 },
   error: { color: colors.danger, fontWeight: '600', marginTop: 4 },
   info: { color: colors.accentDark, marginTop: 4 },
   meta: { color: colors.textSecondary, fontSize: 12 },

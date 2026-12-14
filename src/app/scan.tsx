@@ -1,6 +1,6 @@
 import { Haptics } from '@/lib/haptics';
 import { router } from '@/navigation/router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
@@ -47,6 +47,14 @@ type UploadType = 'medicine_packaging' | 'prescription';
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const goBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    router.back();
+  }, [navigation]);
   const cameraRef = useRef<Camera>(null);
   const device = useCameraDevice('back');
   const [permission, setPermission] = useState<'loading' | 'granted' | 'denied'>('loading');
@@ -301,7 +309,7 @@ export default function ScanScreen() {
     return (
       <View style={[styles.screen, styles.centered, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <CircleButton icon="chevron-back" onPress={() => router.back()} />
+          <CircleButton icon="chevron-back" onPress={goBack} />
           <Text style={styles.brand}>Hera</Text>
           <View style={{ width: 44 }} />
         </View>
@@ -348,7 +356,7 @@ export default function ScanScreen() {
           <CircleButton
             icon="chevron-back"
             backgroundColor="rgba(255,255,255,0.88)"
-            onPress={() => router.back()}
+            onPress={goBack}
           />
           <Text style={[styles.brand, styles.brandLight]}>Hera</Text>
           <CircleButton

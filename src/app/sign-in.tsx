@@ -47,7 +47,7 @@ export default function SignInScreen() {
 
   return (
     <AuthShell
-      title="Welcome back"
+      title="Welcome to Hera"
       subtitle="Sign in to reorder medicines, track deliveries, and manage prescriptions."
       footer={
         <View style={styles.footerRow}>

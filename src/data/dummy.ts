@@ -16,6 +16,8 @@ export const DEFAULT_MOBILE_CONFIG: MobileConfig = {
     { id: 'order', label: 'Order', icon: 'bag-outline', href: '/(tabs)/cart' },
     { id: 'pharmacy', label: 'Pharmacy', icon: 'location-outline', href: '/pharmacies' },
     { id: 'reminder', label: 'Reminder', icon: 'time-outline', href: '/reminders' },
+    { id: 'rx', label: 'Rx History', icon: 'document-text-outline', href: '/prescriptions' },
+    { id: 'favorites', label: 'Favorites', icon: 'heart-outline', href: '/favorites' },
   ],
   deliveryOptions: [
     { id: 'standard', title: 'Standard', eta: '45-60 min', priceLabel: 'From charges' },
@@ -42,6 +44,26 @@ export const DEFAULT_MOBILE_CONFIG: MobileConfig = {
       id: 'm3',
       role: 'assistant',
       text: 'For mild headache and fever, Yakapsule 500mg is commonly recommended: 1 tablet up to 3 times a day for 5 days. Stay hydrated and rest.',
+    },
+  ],
+  healthTips: [
+    {
+      id: 'hydrate',
+      title: 'Stay hydrated',
+      body: 'Drink water regularly, especially when taking medicines that need food or fluids.',
+      icon: 'water-outline',
+    },
+    {
+      id: 'rx-safety',
+      title: 'Rx safety first',
+      body: 'Never share prescription medicines. Upload your Rx so a pharmacist can verify it.',
+      icon: 'shield-checkmark-outline',
+    },
+    {
+      id: 'reminders',
+      title: 'Never miss a dose',
+      body: 'Set refill and dose reminders so chronic medicines stay on schedule.',
+      icon: 'alarm-outline',
     },
   ],
   tracking: {

@@ -1,15 +1,17 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import LinearGradient from 'react-native-linear-gradient';
 import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
+  View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radii, shadows, typography } from '../theme';
+import { colors, gradients, radii, shadows, typography } from '../theme';
 
 type Props = {
   label: string;
@@ -37,17 +39,25 @@ export function PrimaryButton({
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.base,
-        isOutline ? styles.outline : styles.solid,
+        isOutline ? styles.outline : null,
         !isOutline && shadows.medium,
         (disabled || loading) && styles.disabled,
         pressed && !disabled && { opacity: 0.92, transform: [{ scale: 0.97 }] },
         style,
       ]}
     >
+      {!isOutline ? (
+        <LinearGradient
+          colors={[...gradients.primaryCta]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       {loading ? (
         <ActivityIndicator color={isOutline ? colors.text : colors.primaryContrast} />
       ) : (
-        <>
+        <View style={styles.row}>
           {icon ? (
             <Ionicons
               name={icon}
@@ -57,7 +67,7 @@ export function PrimaryButton({
             />
           ) : null}
           <Text style={[styles.label, isOutline && styles.outlineLabel]}>{label}</Text>
-        </>
+        </View>
       )}
     </Pressable>
   );
@@ -69,19 +79,20 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
+    overflow: 'hidden',
     paddingHorizontal: 24,
   },
-  solid: {
-    backgroundColor: colors.primary,
-  },
   outline: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glassStrong,
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
   },
   disabled: {
     opacity: 0.55,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   label: {
     ...typography.button,

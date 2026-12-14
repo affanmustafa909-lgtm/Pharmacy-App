@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback } from 'react';
@@ -15,8 +15,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CircleButton } from '@/components/CircleButton';
 import { ProductCard } from '@/components/ProductCard';
+import {
+  GlassCard,
+  GlassEmptyState,
+  GlassProductSkeleton,
+} from '@/components/glass';
 import { useApp } from '@/context/AppContext';
-import { colors, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing, typography } from '@/theme';
 import type { Product } from '@/types';
 
 const PRODUCT_CARD_WIDTH = 270;
@@ -63,7 +68,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 8, paddingBottom: 120 },
+          { paddingTop: Math.max(insets.top, 24) + 12, paddingBottom: 190 + insets.bottom },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -104,12 +109,13 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <Pressable
-            onPress={() => router.push('/search')}
-            style={[styles.searchBar, shadows.soft]}
-          >
-            <Ionicons name="search" size={18} color={colors.textSecondary} />
-            <Text style={styles.searchPlaceholder}>Search brand or generic name</Text>
+          <Pressable onPress={() => router.push('/search')}>
+            <GlassCard intensity="strong" padded={false} style={styles.searchBar}>
+              <View style={styles.searchInner}>
+                <Ionicons name="search" size={18} color={colors.textSecondary} />
+                <Text style={styles.searchPlaceholder}>Search brand or generic name</Text>
+              </View>
+            </GlassCard>
           </Pressable>
         </Animated.View>
 
@@ -118,17 +124,36 @@ export default function HomeScreen() {
             <Pressable
               key={action.id}
               onPress={() => router.push(action.href as never)}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                shadows.soft,
-                pressed && { opacity: 0.88 },
-              ]}
+              style={({ pressed }) => [styles.actionWrap, pressed && { opacity: 0.88 }]}
             >
-              <Ionicons name={action.icon as never} size={18} color={colors.text} />
-              <Text style={styles.actionLabel}>{action.label}</Text>
+              <GlassCard intensity="soft" padded={false} style={styles.actionBtn}>
+                <View style={styles.actionInner}>
+                  <Ionicons name={action.icon as never} size={18} color={colors.primary} />
+                  <Text style={styles.actionLabel}>{action.label}</Text>
+                </View>
+              </GlassCard>
             </Pressable>
           ))}
         </Animated.View>
+
+        {(mobileConfig.healthTips?.length ?? 0) > 0 ? (
+          <Animated.View entering={FadeInDown.delay(110).duration(450)} style={styles.tipsWrap}>
+            <Text style={styles.sectionTitleInline}>Health tips</Text>
+            {(mobileConfig.healthTips ?? []).map((tip) => (
+              <GlassCard key={tip.id} intensity="soft" style={styles.tipCard}>
+                <View style={styles.tipRow}>
+                  <View style={styles.tipIcon}>
+                    <Ionicons name={tip.icon as never} size={18} color={colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.tipTitle}>{tip.title}</Text>
+                    <Text style={styles.tipBody}>{tip.body}</Text>
+                  </View>
+                </View>
+              </GlassCard>
+            ))}
+          </Animated.View>
+        ) : null}
 
         <Animated.View entering={FadeInDown.delay(140).duration(450)} style={styles.productsWrap}>
           <View style={styles.sectionHead}>
@@ -138,13 +163,29 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           {catalogStatus === 'loading' ? (
-            <Text style={styles.actionLabel}>Loading medicines…</Text>
+            <View style={styles.skeletonRow}>
+              <GlassProductSkeleton />
+              <GlassProductSkeleton />
+              <GlassProductSkeleton />
+            </View>
           ) : null}
           {catalogStatus === 'error' ? (
-            <Text style={styles.actionLabel}>{catalogError}</Text>
+            <GlassEmptyState
+              icon="cloud-offline-outline"
+              title="Could not load medicines"
+              message={catalogError || 'Check your connection and try again.'}
+              actionLabel="Retry"
+              onAction={() => void refreshCatalog()}
+            />
           ) : null}
           {catalogStatus === 'ready' && products.length === 0 ? (
-            <Text style={styles.actionLabel}>No medicines are available right now.</Text>
+            <GlassEmptyState
+              icon="medical-outline"
+              title="No medicines available"
+              message="No medicines are available right now. Pull to refresh or try again shortly."
+              actionLabel="Refresh"
+              onAction={() => void refreshCatalog()}
+            />
           ) : null}
           {catalogStatus === 'ready' && products.length > 0 ? (
             <FlatList
@@ -173,7 +214,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
   },
   content: {
     paddingHorizontal: spacing.xl,
@@ -191,13 +232,15 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#D7E8F3',
+    backgroundColor: colors.glassStrong,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: colors.borderGlass,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     fontWeight: '700',
-    color: colors.text,
+    color: colors.accentDark,
   },
   userName: {
     fontSize: 15,
@@ -221,24 +264,16 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   heroLight: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '400',
-    color: colors.textSecondary,
-    letterSpacing: -0.8,
+    ...typography.heroLight,
   },
   heroBold: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.8,
+    ...typography.hero,
   },
   searchBar: {
     marginTop: spacing.lg,
+  },
+  searchInner: {
     height: 52,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
@@ -272,12 +307,15 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xxl,
   },
-  actionBtn: {
+  actionWrap: {
     width: '47%',
     flexGrow: 1,
+  },
+  actionBtn: {
     minHeight: 54,
-    borderRadius: radii.lg,
-    backgroundColor: colors.surface,
+  },
+  actionInner: {
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -288,6 +326,48 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: colors.text,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.md,
+  },
+  tipsWrap: {
+    gap: spacing.md,
+    marginBottom: spacing.xxl,
+  },
+  sectionTitleInline: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 2,
+  },
+  tipCard: {
+    paddingVertical: 4,
+  },
+  tipRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
+  tipIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tipTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  tipBody: {
+    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
   },
   productsWrap: {
     marginHorizontal: -spacing.xl,
