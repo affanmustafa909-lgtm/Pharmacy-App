@@ -48,13 +48,13 @@ export default function ProductDetailScreen() {
   const {
     cartCount,
     favorites,
-    addToCart,
     toggleFavorite,
     products,
     getProduct,
     catalogStatus,
     refreshCatalog,
-    setSelectedStoreId,
+    rememberProducts,
+    addProductToCart,
   } = useApp();
   const goBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -353,7 +353,7 @@ export default function ProductDetailScreen() {
                     key={store.productId}
                     style={styles.storeRow}
                     onPress={() => {
-                      setSelectedStoreId(store.storeId);
+                      // Browse the other store's product without remapping the cart.
                       setShowStores(false);
                       router.push(`/product/${store.productId}`);
                     }}
@@ -424,7 +424,8 @@ export default function ProductDetailScreen() {
           onPress={() => {
             if (!product.inStock) return;
             try {
-              addToCart(product.id, qty);
+              rememberProducts([product]);
+              addProductToCart(product, qty);
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.toCart();
             } catch {

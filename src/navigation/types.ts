@@ -15,6 +15,8 @@ export type AuthStackParamList = {
 export type RootStackParamList = {
   Tabs: { screen?: keyof TabParamList } | undefined;
   Scan: undefined;
+  ScanHistory: undefined;
+  MedicineSafety: undefined;
   Search: undefined;
   Product: { id: string };
   Checkout: undefined;
@@ -22,6 +24,7 @@ export type RootStackParamList = {
   TrackOrder: { orderNumber?: string; orderId?: string } | undefined;
   OrderChat: { orderNumber: string };
   Pharmacies: undefined;
+  StoreDetail: { storeId: string };
   Reminders: undefined;
   Addresses:
     | {
@@ -47,6 +50,18 @@ export type RootStackParamList = {
   Reorder: { orderNumber: string; sku?: string };
   MyReviews: undefined;
   WriteReview: { orderNumber: string; storeName?: string };
+  WriteProductReview: {
+    orderItemId: string;
+    orderNumber: string;
+    productId?: string;
+    productName: string;
+    productImageUrl?: string;
+    quantity?: number;
+    reviewId?: string;
+    initialRating?: number;
+    initialComment?: string;
+    initialPhotos?: string;
+  };
   PharmacistChat: { storeId?: string; storeName?: string } | undefined;
   AccountSettings: undefined;
   EditProfile: undefined;

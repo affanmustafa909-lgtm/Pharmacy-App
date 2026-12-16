@@ -74,7 +74,7 @@ export function CardPaymentModal({ visible, amount, method, methodLabel, onClose
     setCardNumber(formatCardNumber(number));
     setExpiry(expiryHint);
     setCvv(cvvHint);
-    if (!cardholderName.trim()) setCardholderName('Test Customer');
+    if (!cardholderName.trim()) setCardholderName('Card Holder');
     setError('');
   };
 
@@ -132,7 +132,7 @@ export function CardPaymentModal({ visible, amount, method, methodLabel, onClose
           <View style={styles.head}>
             <View>
               <Text style={styles.title}>{title}</Text>
-              <Text style={styles.sub}>{methodLabel} · simulated checkout</Text>
+              <Text style={styles.sub}>{methodLabel} · enter card details</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close payment">
               <Ionicons name="close" size={22} color={colors.text} />
@@ -140,7 +140,7 @@ export function CardPaymentModal({ visible, amount, method, methodLabel, onClose
           </View>
 
           <View style={styles.testBadge}>
-            <Text style={styles.testBadgeText}>TEST MODE — no real money</Text>
+            <Text style={styles.testBadgeText}>Card payment · enter card name and details</Text>
           </View>
 
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -200,7 +200,7 @@ export function CardPaymentModal({ visible, amount, method, methodLabel, onClose
 
                 {error ? <Text style={styles.error}>{error}</Text> : null}
 
-                <Text style={styles.hintTitle}>Test cards</Text>
+                <Text style={styles.hintTitle}>Sample cards</Text>
                 {(hints.length
                   ? hints
                   : [
@@ -242,7 +242,7 @@ export function CardPaymentModal({ visible, amount, method, methodLabel, onClose
               <View style={styles.center}>
                 <ActivityIndicator size="large" color={colors.accentDark} />
                 <Text style={styles.centerTitle}>Processing payment…</Text>
-                <Text style={styles.centerSub}>Simulating authorization. Do not close this screen.</Text>
+                <Text style={styles.centerSub}>Authorizing your card. Do not close this screen.</Text>
               </View>
             ) : null}
 

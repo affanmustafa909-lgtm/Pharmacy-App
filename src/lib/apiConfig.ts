@@ -1,7 +1,7 @@
-import { Platform } from 'react-native';
+﻿import { Platform } from 'react-native';
 
 /**
- * RELEASE BLOCKER — production HTTPS API origin.
+ * RELEASE BLOCKER â€” production HTTPS API origin.
  *
  * Set this to the real backend origin before a production/release build, e.g.:
  *   'https://api.your-domain.example'
@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
  *
  * Do not invent a domain here.
  */
-export const PRODUCTION_API_BASE_URL = '';
+export const PRODUCTION_API_BASE_URL = 'https://hera-api-production-fd853786.up.railway.app';
 
 /**
  * Optional local Wi-Fi API origin for **development only** (e.g. `http://192.168.x.x:4000`).
@@ -50,7 +50,7 @@ export function resolveApiCandidates(): string[] {
   if (!prod) return [];
   if (!prod.startsWith('https://')) {
     throw new Error(
-      'PRODUCTION_API_BASE_URL must use HTTPS (https://…). Cleartext HTTP is not allowed in release builds.',
+      'PRODUCTION_API_BASE_URL must use HTTPS (https://â€¦). Cleartext HTTP is not allowed in release builds.',
     );
   }
   return [prod];
@@ -58,3 +58,4 @@ export function resolveApiCandidates(): string[] {
 
 export const RELEASE_API_CONFIG_HELP =
   'Set PRODUCTION_API_BASE_URL in src/lib/apiConfig.ts to your real HTTPS backend origin before shipping. Example: https://api.example.com';
+

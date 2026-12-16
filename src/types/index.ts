@@ -16,6 +16,8 @@ export type Product = {
   expired?: boolean;
   batch?: string;
   rxRequired?: boolean;
+  rating?: number;
+  reviewCount?: number;
   matchScore?: number;
   cardTone: 'blue' | 'pink' | 'mint' | 'lavender';
   bottleTone: string;
@@ -146,6 +148,10 @@ export type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  products?: AiChatResponse['products'];
+  safety?: AiChatResponse['safety'];
+  failed?: boolean;
+  retryText?: string;
 };
 
 export type PharmacistChatMessage = {
@@ -185,6 +191,8 @@ export type PharmacistThread = {
 export type AiChatResponse = {
   available: boolean;
   provider: string | null;
+  model?: string;
+  errorCode?: string;
   reply: string;
   safety: {
     clinical: boolean;
@@ -195,10 +203,27 @@ export type AiChatResponse = {
     id: string;
     name: string;
     brand: string;
+    genericName?: string;
+    strength?: string;
+    storeId?: string;
+    storeName?: string;
     inStock: boolean;
     price: number;
     rxRequired: boolean;
   }[];
+};
+
+export type CurrencyCode = 'PKR' | 'USD';
+export type AppCurrency = 'Rs' | '$';
+
+export type CurrencyConfig = {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  locale: string;
+  fractionDigits: number;
+  convertsAmounts: false;
+  updatedAt: string | null;
 };
 
 export type HealthTip = {
@@ -211,6 +236,9 @@ export type HealthTip = {
 export type MobileConfig = {
   heroLight: string;
   heroBold: string;
+  currency?: AppCurrency;
+  currencyCode?: CurrencyCode;
+  currencyConfig?: CurrencyConfig;
   quickActions: { id: string; label: string; icon: string; href: string }[];
   deliveryOptions: DeliveryOption[];
   paymentMethods: PaymentMethod[];
@@ -239,13 +267,58 @@ export type OrderStatusStep = {
   completed: boolean;
 };
 
+export type ProductReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export type ProductReview = {
+  id: string;
+  orderId?: string;
+  orderNumber?: string;
+  orderStatus?: string;
+  orderItemId?: string;
+  productId?: string | null;
+  productName?: string;
+  productImageUrl?: string;
+  productStrength?: string;
+  productUnitLabel?: string;
+  storeId?: string;
+  storeName?: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  status: ProductReviewStatus;
+  canEdit: boolean;
+  moderationNotes?: string;
+  moderatedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PublicProductReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  customerName: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+};
+
+export type ProductRatingSummary = {
+  averageRating: number;
+  totalReviews: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+};
+
 export type OrderItem = {
+  id?: string;
   productId?: string | null;
   name: string;
   sku: string;
+  imageUrl?: string;
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  productReview?: ProductReview | null;
 };
 
 export type Order = {
@@ -318,14 +391,32 @@ export type BuyAgainResult = {
   lines: BuyAgainLine[];
 };
 
+export type PharmacyWeeklyHours = Record<string, { open: string; close: string } | null>;
+
 export type Pharmacy = {
   id: string;
   name: string;
   distance: string;
+  deliveryDistanceKm?: number | null;
   openUntil: string;
   rating: number;
   address: string;
+  city?: string;
+  country?: string;
+  deliveryCities?: string[];
+  maxDeliveryDistanceKm?: number | null;
+  phone?: string;
   pharmacist?: string;
+  mapLat?: number | null;
+  mapLng?: number | null;
+  weeklyHours?: PharmacyWeeklyHours;
+  closedDays?: string[];
+  status?: string;
+  isOpen?: boolean;
+  acceptingOrders?: boolean;
+  available?: boolean;
+  orderEligible?: boolean;
+  orderEligibilityReason?: string | null;
 };
 
 export type SearchSuggestion = {

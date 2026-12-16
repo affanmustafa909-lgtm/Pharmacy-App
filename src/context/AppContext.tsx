@@ -27,8 +27,10 @@ import {
   loadMyOrders,
   loadNearbyStores,
   loadNotifications,
+  loadProduct,
   loadProfile,
   loadStores,
+  loadSystemCurrency,
   loginCustomer,
   persistCustomerSession,
   placeCheckout,
@@ -48,6 +50,13 @@ import {
   type RegisterCustomerInput,
 } from '../lib/api';
 import {
+  getCurrencyConfig,
+  hydrateCurrencyFromCache,
+  setAppCurrency,
+  subscribeCurrency,
+} from '../lib/currency';
+import type { CurrencyCode } from '../types';
+import {
   cardMethodFromPayment,
   isCodPaymentLabel,
   isPlaceholderAddressId,
@@ -66,7 +75,10 @@ import {
 } from '../lib/paymentRetry';
 import {
   loadPendingCheckout,
+  loadStoredStoreId,
   savePendingCheckout,
+  savePendingPhoto,
+  saveStoredStoreId,
   type PendingCheckout,
 } from '../lib/session';
 import type {
@@ -133,6 +145,8 @@ type AppContextValue = {
   lastOrder: Order | null;
   unreadNotificationCount: number;
   refreshUnreadNotifications: (knownCount?: number) => Promise<number>;
+  /** Admin-controlled display currency (PKR/USD). Amounts are not converted. */
+  currencyCode: CurrencyCode;
   cartCount: number;
   subtotal: number;
   discount: number;
@@ -155,8 +169,12 @@ type AppContextValue = {
   setPickupName: (value: string) => void;
   setPickupPhone: (value: string) => void;
   getProduct: (productId: string) => Product | undefined;
+  /** Keep product metadata for cart lines across store catalog switches. */
+  rememberProducts: (rows: Product[]) => void;
   refreshCatalog: () => Promise<void>;
   addToCart: (productId: string, quantity?: number) => void;
+  /** Add using a concrete product (store browse) without requiring it in the active catalog. */
+  addProductToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
   refreshFavorites: () => Promise<string[]>;
@@ -187,6 +205,9 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>('unknown');
   const [products, setProducts] = useState<Product[]>([]);
+  /** Survives focused-catalog switches so multi-store cart lines stay visible. */
+  const [productById, setProductById] = useState<Record<string, Product>>({});
+  const productByIdRef = useRef<Record<string, Product>>({});
   const [stores, setStores] = useState<Pharmacy[]>([]);
   const [selectedStoreId, setSelectedStoreIdState] = useState<string | null>(null);
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -204,6 +225,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const checkoutIdempotencyRef = useRef<string | null>(null);
   const nearbyRequestId = useRef(0);
   const [mobileConfig, setMobileConfig] = useState<MobileConfig>(DEFAULT_MOBILE_CONFIG);
+  const [currencyCode, setCurrencyCode] = useState<CurrencyCode>(() => getCurrencyConfig().code);
   // Never seed signed-in address state with dummy a1/a2 NYC fallbacks.
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -284,19 +306,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setFavorites(nextFavorites);
       setStores(nextStores);
-      const firstStoreId = nextStores[0]?.id ?? null;
+      const storedStoreId = await loadStoredStoreId().catch(() => null);
+      const preferredStoreId =
+        storedStoreId && nextStores.some((store) => store.id === storedStoreId)
+          ? storedStoreId
+          : null;
+      const eligibleStoreId =
+        nextStores.find(
+          (store) => store.orderEligible !== false && store.available !== false,
+        )?.id ??
+        nextStores.find((store) => store.orderEligible !== false)?.id ??
+        null;
+      const firstStoreId = preferredStoreId ?? eligibleStoreId ?? nextStores[0]?.id ?? null;
       setSelectedStoreIdState(firstStoreId);
+      if (firstStoreId) void saveStoredStoreId(firstStoreId);
       // Catalog/network failures must not wipe a valid restored session.
       const nextProducts = await loadCatalog(
         firstStoreId ? { storeId: firstStoreId } : undefined,
       ).catch(() => [] as Product[]);
       setProducts(nextProducts);
+      if (nextProducts.length) {
+        const nextMap = { ...productByIdRef.current };
+        for (const product of nextProducts) nextMap[product.id] = product;
+        productByIdRef.current = nextMap;
+        setProductById(nextMap);
+      }
       if (!nextProducts.length) {
-        setCatalogError('Could not load medicines. Pull to refresh or check your connection.');
+        setCatalogError(
+          firstStoreId && nextStores.find((store) => store.id === firstStoreId)?.orderEligible === false
+            ? nextStores.find((store) => store.id === firstStoreId)?.orderEligibilityReason ||
+                'This store is not accepting orders right now.'
+            : 'Could not load medicines. Pull to refresh or check your connection.',
+        );
       }
       setOrderCount(nextOrders.length);
       setUnreadNotificationCount(notifications.unreadCount ?? 0);
       if (mobile) {
+        setAppCurrency(
+          mobile.config.currencyConfig ??
+            mobile.config.currencyCode ??
+            mobile.config.currency ??
+            'PKR',
+          { fromServer: true },
+        );
         setMobileConfig(mobile.config);
         const nextPayments = mobile.config.paymentMethods?.length
           ? mobile.config.paymentMethods
@@ -311,6 +363,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           mobile.config.deliveryOptions?.[0]?.id ??
           'express';
         setSelectedDeliveryId(nextDelivery);
+      }
+      try {
+        const systemCurrency = await loadSystemCurrency();
+        setAppCurrency(systemCurrency.currency, { fromServer: true });
+      } catch {
+        // keep mobile-config / cached currency
       }
       const realAddresses = nextAddresses.filter((item) => !isPlaceholderAddressId(item.id));
       if (realAddresses.length) {
@@ -423,15 +481,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const previousUserId = user?.id;
     await clearCustomerSession();
     await clearPersistedCart();
     setPendingCheckout(null);
     void savePendingCheckout(null);
+    await savePendingPhoto(null);
+    if (previousUserId) {
+      void import('@/lib/offlineScanner').then(({ clearAccountOfflineData }) =>
+        clearAccountOfflineData(previousUserId),
+      );
+    }
     setAuthStatus('signedOut');
     setUser(null);
     setProducts([]);
+    setProductById({});
     setStores([]);
     setSelectedStoreIdState(null);
+    void saveStoredStoreId(null);
     setOrderCount(0);
     setQuote(null);
     setCart([]);
@@ -456,7 +523,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setConfirmSplit(false);
     setNearbyStores([]);
     setNearbyMessage(null);
-  }, []);
+  }, [user?.id]);
 
   const refreshUnreadNotifications = useCallback(async (knownCount?: number) => {
     if (typeof knownCount === 'number') {
@@ -483,12 +550,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const [cartReady, setCartReady] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadPersistedCart(), loadPendingCheckout()]).then(([items, pending]) => {
       if (cancelled) return;
       if (items.length) setCart(items);
       if (pending) setPendingCheckout(pending);
+      // Mark ready in the same turn as restored cart so the persist effect
+      // does not write [] and wipe Keychain before hydration completes.
+      setCartReady(true);
     });
     return () => {
       cancelled = true;
@@ -496,22 +568,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Skip until Keychain restore finishes; otherwise mount-time cart=[] clears storage.
+    if (!cartReady) return;
     void persistCart(cart);
-  }, [cart]);
+  }, [cart, cartReady]);
 
   useEffect(() => {
+    const unsubscribe = subscribeCurrency(() => setCurrencyCode(getCurrencyConfig().code));
+    return () => { unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshCurrency = async () => {
+      try {
+        const payload = await loadSystemCurrency();
+        if (cancelled) return;
+        setAppCurrency(payload.currency, { fromServer: true });
+      } catch {
+        // Keep last known / cached value when offline.
+      }
+    };
+    void (async () => {
+      await hydrateCurrencyFromCache();
+      if (cancelled) return;
+      await refreshCurrency();
+    })();
+    const interval = setInterval(() => {
+      void refreshCurrency();
+    }, 15_000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && hasCustomerSession()) {
-        void refreshUnreadNotifications();
+      if (state === 'active') {
+        void refreshCurrency();
+        if (hasCustomerSession()) void refreshUnreadNotifications();
       }
     });
-    return () => sub.remove();
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [refreshUnreadNotifications]);
 
+  const rememberProducts = useCallback((rows: Product[]) => {
+    if (!rows.length) return;
+    setProductById((prev) => {
+      const next = { ...prev };
+      for (const product of rows) next[product.id] = product;
+      productByIdRef.current = next;
+      return next;
+    });
+  }, []);
+
   const getProduct = useCallback(
-    (productId: string) => products.find((product) => product.id === productId),
-    [products],
+    (productId: string) => productById[productId] ?? products.find((product) => product.id === productId),
+    [productById, products],
   );
+
+  const hydrateCartProducts = useCallback(
+    async (items: CartItem[]) => {
+      const known = productByIdRef.current;
+      const missing = items
+        .map((item) => item.productId)
+        .filter((productId) => !known[productId]);
+      if (!missing.length) return;
+      const fetched = await Promise.all(
+        missing.map((productId) => loadProduct(productId).catch(() => null)),
+      );
+      const rows = fetched.filter((product): product is Product => Boolean(product));
+      if (rows.length) rememberProducts(rows);
+    },
+    [rememberProducts],
+  );
+
+  useEffect(() => {
+    if (!cart.length) return;
+    void hydrateCartProducts(cart);
+  }, [cart, hydrateCartProducts]);
 
   const refreshCatalog = useCallback(async () => {
     try {
@@ -525,12 +658,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const storeId =
         selectedStoreId && nextStores.some((store) => store.id === selectedStoreId)
           ? selectedStoreId
-          : nextStores[0]?.id ?? null;
-      if (storeId !== selectedStoreId) setSelectedStoreIdState(storeId);
+          : nextStores.find(
+              (store) => store.orderEligible !== false && store.available !== false,
+            )?.id ??
+            nextStores.find((store) => store.orderEligible !== false)?.id ??
+            nextStores[0]?.id ??
+            null;
+      // Refreshing must not silently remap the shopping store when the prior
+      // selection disappeared — only fall back if the stored id is gone.
+      if (storeId !== selectedStoreId) {
+        setSelectedStoreIdState(storeId);
+        if (storeId) void saveStoredStoreId(storeId);
+      }
       const nextProducts = await loadCatalog(storeId ? { storeId } : undefined);
       setProducts(nextProducts);
+      rememberProducts(nextProducts);
       setOrderCount(nextOrders.length);
-      if (mobile) setMobileConfig(mobile.config);
+      if (mobile) {
+        setAppCurrency(
+          mobile.config.currencyConfig ??
+            mobile.config.currencyCode ??
+            mobile.config.currency ??
+            'PKR',
+          { fromServer: true },
+        );
+        setMobileConfig(mobile.config);
+      }
+      try {
+        const systemCurrency = await loadSystemCurrency();
+        setAppCurrency(systemCurrency.currency, { fromServer: true });
+      } catch {
+        // keep last known currency from mobile-config / cache
+      }
       if (nextAddresses?.length) {
         setAddresses(nextAddresses);
         setSelectedAddressId((prev) =>
@@ -538,27 +697,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       }
       setCatalogStatus('ready');
-      setCatalogError('');
+      const selectedMeta = storeId ? nextStores.find((store) => store.id === storeId) : null;
+      if (selectedMeta && selectedMeta.orderEligible === false) {
+        setCatalogError(
+          selectedMeta.orderEligibilityReason || 'This store is not accepting orders right now.',
+        );
+      } else {
+        setCatalogError('');
+      }
       // Keep multi-store cart lines that are not in the focused store catalog.
       // Only drop lines that map to this catalog and are confirmed out of stock.
-      setCart((prev) =>
-        prev.filter((item) => {
+      let keptCart: CartItem[] = [];
+      setCart((prev) => {
+        keptCart = prev.filter((item) => {
           const match = nextProducts.find((product) => product.id === item.productId);
           if (!match) return true;
           return match.inStock;
-        }),
-      );
+        });
+        return keptCart;
+      });
+      void hydrateCartProducts(keptCart);
     } catch (error: unknown) {
       setCatalogStatus('error');
       setCatalogError(error instanceof Error ? error.message : 'Could not refresh medicines');
     }
-  }, [selectedStoreId]);
+  }, [hydrateCartProducts, rememberProducts, selectedStoreId]);
 
   const selectStoreForCheckout = useCallback(async (id: string) => {
     const previousStoreId = selectedStoreId;
     const previousCart = cart;
-    const previousProducts = products;
+    const previousProducts = Object.values(productByIdRef.current);
     setSelectedStoreIdState(id);
+    void saveStoredStoreId(id);
     setActivePromo(null);
     setCatalogStatus('loading');
     setStoreSwitchMessage('');
@@ -566,10 +736,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const nextProducts = await loadCatalog({ storeId: id });
       const { remapped, dropped } = remapCartToStoreCatalog(
         previousCart,
-        previousProducts,
+        previousProducts.length ? previousProducts : products,
         nextProducts,
       );
       setProducts(nextProducts);
+      rememberProducts(nextProducts);
       setCart(remapped);
       if (previousCart.length) {
         setStoreSwitchMessage(
@@ -584,10 +755,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (error: unknown) {
       setCatalogStatus('error');
       setCatalogError(error instanceof Error ? error.message : 'Could not load store products');
-      if (previousStoreId) setSelectedStoreIdState(previousStoreId);
+      if (previousStoreId) {
+        setSelectedStoreIdState(previousStoreId);
+        void saveStoredStoreId(previousStoreId);
+      }
       throw error;
     }
-  }, [cart, products, selectedStoreId]);
+  }, [cart, products, rememberProducts, selectedStoreId]);
 
   const setSelectedStoreId = useCallback(
     (id: string) => {
@@ -598,6 +772,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const preferCheckoutStoreId = useCallback((id: string) => {
     setSelectedStoreIdState(id);
+    void saveStoredStoreId(id);
   }, []);
 
   // Mid-request 401 clears Keychain in api.ts â€” mirror that into React so AuthNavigator becomes reachable.
@@ -622,10 +797,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const subtotal = useMemo(
     () =>
       cart.reduce((sum, item) => {
-        const product = products.find((entry) => entry.id === item.productId);
+        const product = productById[item.productId] ?? products.find((entry) => entry.id === item.productId);
         return sum + (product?.price ?? 0) * item.quantity;
       }, 0),
-    [cart, products],
+    [cart, productById, products],
   );
 
   const discount = activePromo?.discount ?? quote?.discount ?? 0;
@@ -648,13 +823,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const lines = cart
-      .map((item) => ({ product: products.find((entry) => entry.id === item.productId), quantity: item.quantity }))
+      .map((item) => ({
+        product: productById[item.productId] ?? products.find((entry) => entry.id === item.productId),
+        quantity: item.quantity,
+      }))
       .filter((line): line is { product: Product; quantity: number } => Boolean(line.product?.storeId));
     if (lines.length !== cart.length) {
+      void hydrateCartProducts(cart);
       setQuote(null);
       setCheckoutPlan(null);
       setQuoteError(
-        'Some cart items are not loaded in the current catalog. Open checkout or reselect the pharmacy to refresh prices.',
+        'Some cart items are still loading. Prices will refresh when product details are available.',
       );
       return;
     }
@@ -709,6 +888,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [
     cart,
     products,
+    productById,
+    hydrateCartProducts,
     selectedDeliveryId,
     selectedAddressId,
     catalogStatus,
@@ -719,8 +900,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addToCart = useCallback(
     (productId: string, quantity = 1) => {
-      const product = products.find((entry) => entry.id === productId);
+      const product =
+        productByIdRef.current[productId] ?? products.find((entry) => entry.id === productId);
       if (!product?.inStock) return;
+      rememberProducts([product]);
       setCart((prev) => {
         const existing = prev.find((item) => item.productId === productId);
         if (existing) {
@@ -731,7 +914,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return [...prev, { productId, quantity }];
       });
     },
-    [products],
+    [products, rememberProducts],
+  );
+
+  const addProductToCart = useCallback(
+    (product: Product, quantity = 1) => {
+      if (!product.inStock) return;
+      rememberProducts([product]);
+      setCart((prev) => {
+        const existing = prev.find((item) => item.productId === product.id);
+        if (existing) {
+          return prev.map((item) =>
+            item.productId === product.id ? { ...item, quantity: item.quantity + quantity } : item,
+          );
+        }
+        return [...prev, { productId: product.id, quantity }];
+      });
+    },
+    [rememberProducts],
   );
 
   const removeFromCart = useCallback((productId: string) => {
@@ -864,7 +1064,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setNearbyMessage(null);
     const skus = cart
       .map((item) => {
-        const product = products.find((entry) => entry.id === item.productId);
+        const product =
+          productByIdRef.current[item.productId] ??
+          products.find((entry) => entry.id === item.productId);
         return product?.sku ? { sku: product.sku, quantity: item.quantity } : null;
       })
       .filter((row): row is { sku: string; quantity: number } => Boolean(row));
@@ -981,7 +1183,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const lines = workingCart
         .map((item) => ({
-          product: workingProducts.find((entry) => entry.id === item.productId),
+          product:
+            workingProducts.find((entry) => entry.id === item.productId) ??
+            productByIdRef.current[item.productId],
           quantity: item.quantity,
         }))
         .filter((line): line is { product: Product; quantity: number } => Boolean(line.product?.storeId));
@@ -1049,7 +1253,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pendingCardPaymentRef.current = null;
       } else if (wantsCard) {
         if (!cardDetails) {
-          throw new Error('Enter TEST MODE card details to continue');
+          throw new Error('Enter card name and card details to continue');
         }
         const name = cardDetails.cardholderName.trim();
         const pan = cardDetails.cardNumber.replace(/\D/g, '');
@@ -1085,7 +1289,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (paymentResult.status !== 'succeeded') {
           pendingCardPaymentRef.current = null;
-          throw new Error(paymentResult.failureMessage || 'Card payment failed. Try another test card or Cash on Delivery.');
+          throw new Error(paymentResult.failureMessage || 'Card payment failed. Try another card or Cash on Delivery.');
         }
         paymentTransactionId = paymentResult.id;
         paymentStatus = 'paid';
@@ -1311,6 +1515,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastOrder,
       unreadNotificationCount,
       refreshUnreadNotifications,
+      currencyCode,
       cartCount,
       subtotal,
       discount,
@@ -1333,8 +1538,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPickupName,
       setPickupPhone,
       getProduct,
+      rememberProducts,
       refreshCatalog,
       addToCart,
+      addProductToCart,
       removeFromCart,
       setQuantity,
       refreshFavorites,
@@ -1391,6 +1598,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastOrder,
       unreadNotificationCount,
       refreshUnreadNotifications,
+      currencyCode,
       cartCount,
       subtotal,
       discount,
@@ -1410,8 +1618,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       pickupName,
       pickupPhone,
       getProduct,
+      rememberProducts,
       refreshCatalog,
       addToCart,
+      addProductToCart,
       removeFromCart,
       setQuantity,
       refreshFavorites,
@@ -1437,5 +1647,6 @@ export function useApp() {
   if (!ctx) throw new Error('useApp must be used within AppProvider');
   return ctx;
 }
+
 
 
