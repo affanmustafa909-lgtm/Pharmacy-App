@@ -23,6 +23,25 @@ function parse(path: string): Target {
   if (product) {
     return { kind: 'stack', name: 'Product', params: { id: product[1] } };
   }
+  const writeProductReview = clean.match(/^\/reviews\/write-product\/([^/]+)$/);
+  if (writeProductReview) {
+    return {
+      kind: 'stack',
+      name: 'WriteProductReview',
+      params: {
+        orderItemId: decodeURIComponent(writeProductReview[1]),
+        orderNumber: query.get('orderNumber') || '',
+        productId: query.get('productId') || undefined,
+        productName: query.get('productName') || 'Product',
+        productImageUrl: query.get('productImageUrl') || undefined,
+        quantity: query.get('quantity') ? Number(query.get('quantity')) : undefined,
+        reviewId: query.get('reviewId') || undefined,
+        initialRating: query.get('initialRating') ? Number(query.get('initialRating')) : undefined,
+        initialComment: query.get('initialComment') || undefined,
+        initialPhotos: query.get('initialPhotos') || undefined,
+      },
+    };
+  }
   const writeReview = clean.match(/^\/reviews\/write(?:\/([^/]+))?$/);
   if (writeReview) {
     const fromPath = writeReview[1] ? decodeURIComponent(writeReview[1]) : '';
@@ -50,6 +69,8 @@ function parse(path: string): Target {
     return { kind: 'tab', screen: 'profile' };
   }
   if (clean === '/scan') return { kind: 'stack', name: 'Scan' };
+  if (clean === '/scan-history') return { kind: 'stack', name: 'ScanHistory' };
+  if (clean === '/medicine-safety') return { kind: 'stack', name: 'MedicineSafety' };
   if (clean === '/search') return { kind: 'stack', name: 'Search' };
   if (clean === '/checkout') return { kind: 'stack', name: 'Checkout' };
   if (clean === '/order-success') return { kind: 'stack', name: 'OrderSuccess' };

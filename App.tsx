@@ -31,14 +31,18 @@ import ReceiptScreen from '@/app/receipt';
 import RemindersScreen from '@/app/reminders';
 import ReorderScreen from '@/app/reorder';
 import ScanScreen from '@/app/scan';
+import ScanHistoryScreen from '@/app/scan-history';
+import MedicineSafetyScreen from '@/app/medicine-safety';
 import SearchScreen from '@/app/search';
 import SignInScreen from '@/app/sign-in';
 import SignUpScreen from '@/app/sign-up';
 import TrackOrderScreen from '@/app/track-order';
 import WriteReviewScreen from '@/app/write-review';
+import WriteProductReviewScreen from '@/app/write-product-review';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { MedicalBackground } from '@/components/MedicalBackground';
 import { AppProvider, useApp } from '@/context/AppContext';
+import { hydrateLanguage } from '@/i18n';
 import { hasSeenOnboarding } from '@/lib/onboarding';
 import { navigationRef } from '@/navigation/router';
 import type {
@@ -171,6 +175,16 @@ function MainNavigator() {
         options={{ animation: 'slide_from_bottom', animationDuration: 380 }}
       />
       <Stack.Screen
+        name="ScanHistory"
+        component={ScanHistoryScreen}
+        options={{ animation: 'slide_from_right', animationDuration: 320 }}
+      />
+      <Stack.Screen
+        name="MedicineSafety"
+        component={MedicineSafetyScreen}
+        options={{ animation: 'slide_from_right', animationDuration: 320 }}
+      />
+      <Stack.Screen
         name="Search"
         component={SearchScreen}
         options={{ presentation: 'modal', animation: 'fade_from_bottom' }}
@@ -210,6 +224,7 @@ function MainNavigator() {
       <Stack.Screen name="Reorder" component={ReorderScreen} />
       <Stack.Screen name="MyReviews" component={MyReviewsScreen} />
       <Stack.Screen name="WriteReview" component={WriteReviewScreen} />
+      <Stack.Screen name="WriteProductReview" component={WriteProductReviewScreen} />
       <Stack.Screen name="PharmacistChat" component={PharmacistChatScreen} />
       <Stack.Screen
         name="Addresses"
@@ -223,7 +238,6 @@ function MainNavigator() {
     </>
   );
 }
-
 
 function RootNavigation() {
   const { authStatus, isAuthenticated, user } = useApp();
@@ -269,6 +283,10 @@ function RootNavigation() {
 }
 
 export default function App() {
+  React.useEffect(() => {
+    void hydrateLanguage();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -276,7 +294,7 @@ export default function App() {
           <StatusBar barStyle="dark-content" />
           <View style={{ flex: 1 }}>
             <MedicalBackground />
-            <View style={{ flex: 1 }} pointerEvents="box-none">
+            <View style={{ flex: 1, zIndex: 1 }} pointerEvents="box-none" collapsable={false}>
               <RootNavigation />
             </View>
           </View>

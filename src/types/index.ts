@@ -16,6 +16,8 @@ export type Product = {
   expired?: boolean;
   batch?: string;
   rxRequired?: boolean;
+  rating?: number;
+  reviewCount?: number;
   matchScore?: number;
   cardTone: 'blue' | 'pink' | 'mint' | 'lavender';
   bottleTone: string;
@@ -146,6 +148,10 @@ export type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  products?: AiChatResponse['products'];
+  safety?: AiChatResponse['safety'];
+  failed?: boolean;
+  retryText?: string;
 };
 
 export type PharmacistChatMessage = {
@@ -185,6 +191,8 @@ export type PharmacistThread = {
 export type AiChatResponse = {
   available: boolean;
   provider: string | null;
+  model?: string;
+  errorCode?: string;
   reply: string;
   safety: {
     clinical: boolean;
@@ -195,6 +203,10 @@ export type AiChatResponse = {
     id: string;
     name: string;
     brand: string;
+    genericName?: string;
+    strength?: string;
+    storeId?: string;
+    storeName?: string;
     inStock: boolean;
     price: number;
     rxRequired: boolean;
@@ -255,13 +267,58 @@ export type OrderStatusStep = {
   completed: boolean;
 };
 
+export type ProductReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export type ProductReview = {
+  id: string;
+  orderId?: string;
+  orderNumber?: string;
+  orderStatus?: string;
+  orderItemId?: string;
+  productId?: string | null;
+  productName?: string;
+  productImageUrl?: string;
+  productStrength?: string;
+  productUnitLabel?: string;
+  storeId?: string;
+  storeName?: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  status: ProductReviewStatus;
+  canEdit: boolean;
+  moderationNotes?: string;
+  moderatedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PublicProductReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  photos: string[];
+  customerName: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+};
+
+export type ProductRatingSummary = {
+  averageRating: number;
+  totalReviews: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+};
+
 export type OrderItem = {
+  id?: string;
   productId?: string | null;
   name: string;
   sku: string;
+  imageUrl?: string;
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  productReview?: ProductReview | null;
 };
 
 export type Order = {

@@ -75,6 +75,7 @@ import {
   loadPendingCheckout,
   loadStoredStoreId,
   savePendingCheckout,
+  savePendingPhoto,
   saveStoredStoreId,
   type PendingCheckout,
 } from '../lib/session';
@@ -378,6 +379,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setCatalogStatus('ready');
       setAuthStatus('signedIn');
+      // FCM token register is best-effort; inbox/Activity Center remains primary.
+      void import('@/lib/pushNotifications').then(({ bootstrapCustomerPush }) =>
+        bootstrapCustomerPush().catch(() => undefined),
+      );
     } catch (error: unknown) {
       setCatalogStatus('error');
       setCatalogError(error instanceof Error ? error.message : 'Could not load medicines');
@@ -477,10 +482,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const previousUserId = user?.id;
     await clearCustomerSession();
     await clearPersistedCart();
     setPendingCheckout(null);
     void savePendingCheckout(null);
+    await savePendingPhoto(null);
+    if (previousUserId) {
+      void import('@/lib/offlineScanner').then(({ clearAccountOfflineData }) =>
+        clearAccountOfflineData(previousUserId),
+      );
+    }
     setAuthStatus('signedOut');
     setUser(null);
     setProducts([]);
@@ -512,7 +524,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setConfirmSplit(false);
     setNearbyStores([]);
     setNearbyMessage(null);
-  }, []);
+  }, [user?.id]);
 
   const refreshUnreadNotifications = useCallback(async (knownCount?: number) => {
     if (typeof knownCount === 'number') {

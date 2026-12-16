@@ -18,6 +18,8 @@ const MENU = [
   { label: 'Reminders', icon: 'alarm-outline' as const, href: '/reminders' },
   { label: 'Nearby pharmacies', icon: 'location-outline' as const, href: '/pharmacies' },
   { label: 'Favorites', icon: 'heart-outline' as const, href: '/favorites' },
+  { label: 'Scan history', icon: 'scan-outline' as const, href: '/scan-history' },
+  { label: 'Medicine safety', icon: 'shield-checkmark-outline' as const, href: '/medicine-safety' },
   { label: 'Help & support', icon: 'help-circle-outline' as const, href: '/(tabs)/ai' },
 ];
 
@@ -41,7 +43,7 @@ export default function ProfileScreen() {
       style={styles.screen}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + 8, paddingBottom: 120 },
+        { paddingTop: insets.top + 8, paddingBottom: 150 + Math.max(insets.bottom, 0) },
       ]}
       showsVerticalScrollIndicator={false}
     >
