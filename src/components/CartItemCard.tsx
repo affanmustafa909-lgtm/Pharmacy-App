@@ -32,23 +32,30 @@ export function CartItemCard({ product, quantity, onChangeQuantity }: Props) {
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    gap: spacing.md,
+    alignItems: 'center',
+    backgroundColor: colors.glassStrong,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    marginBottom: 0,
+    gap: 12,
+    minHeight: 112,
   },
   thumb: {
-    width: 88,
+    width: 84,
     minHeight: 88,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   info: {
     flex: 1,
     justifyContent: 'space-between',
   },
   name: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
     color: colors.text,
   },
   meta: {
@@ -63,8 +70,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   price: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.primary,
   },
 });

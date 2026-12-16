@@ -1,4 +1,4 @@
-import {
+﻿import {
   CommonActions,
   StackActions,
   createNavigationContainerRef,
@@ -66,6 +66,7 @@ function parse(path: string): Target {
     const orderId = query.get('orderId') || query.get('orderNumber') || '';
     return { kind: 'stack', name: 'Receipt', params: { orderId } };
   }
+  if (clean === '/edit-profile') return { kind: 'stack', name: 'EditProfile' };
   if (clean === '/account-settings') {
     return { kind: 'stack', name: 'AccountSettings' };
   }
@@ -228,3 +229,4 @@ export const router = {
     );
   },
 };
+

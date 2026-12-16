@@ -1,4 +1,4 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+﻿import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useRef } from 'react';
@@ -11,6 +11,7 @@ import CartScreen from '@/app/(tabs)/cart';
 import HomeScreen from '@/app/(tabs)/index';
 import ProfileScreen from '@/app/(tabs)/profile';
 import AccountSettingsScreen from '@/app/account-settings';
+import EditProfileScreen from '@/app/edit-profile';
 import AddressMapScreen from '@/app/address-map';
 import AddressesScreen from '@/app/addresses';
 import ForgotPasswordScreen from '@/app/auth';
@@ -212,6 +213,7 @@ function MainNavigator() {
       />
       <Stack.Screen name="AddressMap" component={AddressMapScreen} />
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Receipt" component={ReceiptScreen} />
     </Stack.Navigator>
     </>
@@ -293,3 +295,4 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
   },
 });
+

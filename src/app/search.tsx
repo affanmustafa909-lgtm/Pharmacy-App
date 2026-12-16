@@ -215,8 +215,9 @@ export default function SearchScreen() {
         </GlassCard>
       ) : null}
 
-      <ScrollView style={styles.filterRow}
+      <ScrollView
         horizontal
+        style={styles.filterScroll}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
@@ -236,9 +237,10 @@ export default function SearchScreen() {
       </ScrollView>
 
       {companies.length ? (
-        <ScrollView style={styles.filterRow}
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        <ScrollView
+        horizontal
+        style={styles.filterScroll}
+        showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
         >
           <FilterChip label="All companies" active={!company} onPress={() => setCompany(null)} />
@@ -253,8 +255,9 @@ export default function SearchScreen() {
         </ScrollView>
       ) : null}
 
-      <ScrollView style={styles.filterRow}
+      <ScrollView
         horizontal
+        style={styles.filterScroll}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
@@ -269,8 +272,9 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView style={styles.filterRow}
+      <ScrollView
         horizontal
+        style={styles.filterScroll}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filters}
       >
@@ -285,10 +289,11 @@ export default function SearchScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView style={styles.filterRow}
+      <ScrollView
         horizontal
+        style={styles.filterScroll}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filters}
+        contentContainerStyle={[styles.filters, { marginBottom: spacing.md }]}
       >
         <FilterChip label="Any stock" active={stock === 'all'} onPress={() => setStock('all')} />
         <FilterChip label="In stock" active={stock === 'in'} onPress={() => setStock('in')} />
@@ -326,7 +331,7 @@ export default function SearchScreen() {
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(`/product/${item.id}`)}>
-            <GlassCard intensity="soft" contentStyle={styles.row}>
+            <GlassCard intensity="soft" style={styles.row}>
               <ProductVisual product={item} compact style={styles.thumb} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{item.name}</Text>
@@ -358,9 +363,16 @@ function FilterChip({
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
+      style={({ pressed }) => [
+        styles.chip,
+        active && styles.chipActive,
+        pressed && styles.chipPressed,
+      ]}
     >
-      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+      <Text
+        style={[styles.chipText, active && styles.chipTextActive]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </Pressable>
@@ -434,43 +446,46 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '600',
   },
-  filterRow: {
-    height: 40,
+  filterScroll: {
+    height: 48,
     flexGrow: 0,
     flexShrink: 0,
     marginBottom: 2,
   },
   filters: {
+    height: 48,
     paddingHorizontal: spacing.xl,
-    gap: 8,
     alignItems: 'center',
+    gap: 8,
   },
   chip: {
-    height: 32,
-    minWidth: 64,
-    maxWidth: 220,
-    flexShrink: 0,
+    height: 36,
+    minHeight: 36,
+    paddingHorizontal: 15,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCECE9',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    borderRadius: radii.pill,
-    backgroundColor: colors.glassStrong,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: colors.borderGlass,
   },
   chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    backgroundColor: '#159F95',
+    borderColor: '#159F95',
+  },
+  chipPressed: {
+    opacity: 0.78,
   },
   chipText: {
-    fontSize: 13,
+    fontSize: 12,
     lineHeight: 16,
-    fontWeight: '600',
     includeFontPadding: false,
-    color: colors.text,
+    fontWeight: '600',
+    color: '#526B68',
   },
   chipTextActive: {
-    color: colors.primaryContrast,
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   count: {
     paddingHorizontal: spacing.xl,
@@ -514,6 +529,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 });
-
 
 

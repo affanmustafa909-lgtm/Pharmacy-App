@@ -1,54 +1,19 @@
-# dependencies
-node_modules/
-
-# caches / old export output
+﻿node_modules/
+.android/
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+ios/Pods/
 .expo/
-dist/
-dist-web/
-web-build/
-expo-env.d.ts
-
-# editor / local agent
-.cursor/
-.claude/
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# OS
-.DS_Store
-Thumbs.db
-*.pem
-
-# local env files
+*.log
 .env
 .env.*
 !.env.example
-.env*.local
-
-# typescript
-*.tsbuildinfo
-
-# Native build outputs
-android/app/build/
-android/app/.cxx/
-android/.gradle/
-android/build/
-ios/build/
-ios/Pods/
-# backups
 *.bak
+hera-*.txt
+hera-screen.png
+__MACOSX/
+
+android/app/debug.keystore

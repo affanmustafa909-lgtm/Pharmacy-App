@@ -1,4 +1,5 @@
-import { router } from '@/navigation/router';
+﻿import { router } from '@/navigation/router';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import {
@@ -11,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartItemCard } from '@/components/CartItemCard';
-import { GlassCard, GlassEmptyState, GlassInput } from '@/components/glass';
+import { GlassCard, GlassInput } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import { formatMoney } from '@/lib/format';
@@ -61,19 +62,34 @@ export default function CartScreen() {
       >
         {cart.length === 0 ? (
           <View style={styles.empty}>
-            <GlassEmptyState
-              icon={catalogStatus === 'error' ? 'cloud-offline-outline' : 'bag-outline'}
-              title={catalogStatus === 'error' ? 'Could not load medicines' : 'Your cart is empty'}
-              message={
-                catalogStatus === 'loading'
-                  ? 'Loading the catalog…'
-                  : catalogStatus === 'error'
-                    ? catalogError
-                    : 'Browse medicines and add them to your cart.'
-              }
-              actionLabel={catalogStatus === 'loading' ? undefined : 'Browse products'}
-              onAction={catalogStatus === 'loading' ? undefined : () => router.push('/')}
-            />
+            <View style={styles.emptyIconOuter}>
+              <View style={styles.emptyIconInner}>
+                <Ionicons
+                  name={catalogStatus === 'error' ? 'cloud-offline-outline' : 'bag-handle-outline'}
+                  size={38}
+                  color={colors.primary}
+                />
+              </View>
+            </View>
+            <Text style={styles.emptyTitle}>
+              {catalogStatus === 'error' ? 'Medicines unavailable' : 'Your cart is waiting'}
+            </Text>
+            <Text style={styles.emptyBody}>
+              {catalogStatus === 'loading'
+                ? 'Loading medicines for you…'
+                : catalogStatus === 'error'
+                  ? catalogError
+                  : 'Looks like you have not added anything yet. Explore medicines and find what you need.'}
+            </Text>
+            {catalogStatus !== 'loading' ? (
+              <Pressable style={styles.emptyButton} onPress={() => router.push('/')}>
+                <Text style={styles.emptyButtonText}>
+                  {catalogStatus === 'error' ? 'Try browsing' : 'Explore medicines'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+            <Text style={styles.emptyHint}>Your selected items will appear here.</Text>
           </View>
         ) : (
           <>
@@ -140,13 +156,13 @@ export default function CartScreen() {
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Delivery</Text>
                 <Text style={styles.summaryValue}>
-                  {quote ? formatMoney(quote.deliveryCharge ?? 0) : '—'}
+                  {quote ? formatMoney(quote.deliveryCharge ?? 0) : 'â€”'}
                 </Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Service</Text>
                 <Text style={styles.summaryValue}>
-                  {quote ? formatMoney(quote.serviceCharge ?? 0) : '—'}
+                  {quote ? formatMoney(quote.serviceCharge ?? 0) : 'â€”'}
                 </Text>
               </View>
               {quote && (quote.bfpCharge ?? 0) > 0 ? (
@@ -166,13 +182,13 @@ export default function CartScreen() {
       </ScrollView>
 
       {cart.length > 0 ? (
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 72 }]}>
+        <View style={[styles.footer, { bottom: 88 + insets.bottom + 12, paddingBottom: 12 }]}>
           <PrimaryButton
-            label={`Checkout · ${formatMoney(total)}`}
+            label={`Checkout Â· ${formatMoney(total)}`}
             onPress={() => {
               const next = beginCheckout();
               if (next === 'auth' || !isAuthenticated) {
-                // AuthNavigator remounts via session/authStatus — do not push SignIn onto Main.
+                // AuthNavigator remounts via session/authStatus â€” do not push SignIn onto Main.
                 return;
               }
               router.push('/checkout');
@@ -213,7 +229,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  emptyTitle: {
+  emptyIconOuter: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: '#E6F7F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22,
+  },
+  emptyIconInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyButton: {
+    marginTop: 22,
+    minWidth: 190,
+    minHeight: 48,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    backgroundColor: '#2DB8A8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  emptyHint: {
+    marginTop: 14,
+    color: '#7A9290',
+    fontSize: 12,
+    textAlign: 'center',
+  },  emptyTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: colors.text,
@@ -225,17 +278,23 @@ const styles = StyleSheet.create({
   },
   itemsCard: {
     marginBottom: spacing.md,
-    gap: spacing.sm,
-    padding: spacing.sm,
+    gap: 10,
+    padding: 10,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   itemShell: {
-    borderRadius: radii.lg,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   promo: {
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
-    paddingVertical: spacing.sm,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   promoRow: {
     flexDirection: 'row',
@@ -252,21 +311,31 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   apply: {
+    minHeight: 48,
     backgroundColor: colors.primary,
     borderRadius: radii.pill,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   applyText: {
     color: colors.primaryContrast,
     fontWeight: '700',
   },
   summary: {
-    gap: 12,
+    gap: 14,
+    padding: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 26,
+    gap: 12,
   },
   summaryLabel: {
     color: colors.textSecondary,
@@ -302,3 +371,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 });
+
+
+
+

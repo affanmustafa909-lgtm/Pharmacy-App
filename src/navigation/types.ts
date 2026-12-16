@@ -1,4 +1,4 @@
-export type TabParamList = {
+﻿export type TabParamList = {
   index: undefined;
   cart: undefined;
   ai: undefined;
@@ -49,8 +49,10 @@ export type RootStackParamList = {
   WriteReview: { orderNumber: string; storeName?: string };
   PharmacistChat: { storeId?: string; storeName?: string } | undefined;
   AccountSettings: undefined;
+  EditProfile: undefined;
   Receipt: { orderId: string };
   SignIn: undefined;
   SignUp: undefined;
   ForgotPassword: { email?: string } | undefined;
 };
+

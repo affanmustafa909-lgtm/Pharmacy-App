@@ -1,4 +1,4 @@
-﻿import Ionicons from 'react-native-vector-icons/Ionicons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback } from 'react';
@@ -68,7 +68,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 24) + 12, paddingBottom: 190 + insets.bottom },
+          { paddingTop: insets.top + 10, paddingBottom: 156 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -201,168 +201,70 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  content: {
-    paddingHorizontal: spacing.xl,
-  },
-  header: {
-    marginBottom: spacing.xl,
-  },
+  screen: { flex: 1, backgroundColor: 'transparent' },
+  content: { paddingHorizontal: spacing.xl },
+  header: { marginBottom: 24 },
   userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.xxl,
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 25,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.glassStrong,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: colors.borderGlass,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 50, height: 50, borderRadius: 18,
+    backgroundColor: '#DDF5EF', borderWidth: 1, borderColor: '#C5E9E1',
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: {
-    fontWeight: '700',
-    color: colors.accentDark,
-  },
-  userName: {
-    fontSize: 15,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  location: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  heroLight: {
-    ...typography.heroLight,
-  },
-  heroBold: {
-    ...typography.hero,
-  },
+  avatarText: { fontSize: 16, fontWeight: '800', color: '#087F75' },
+  userName: { fontSize: 16, color: '#315B56', fontWeight: '700' },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  location: { fontSize: 14, fontWeight: '800', color: '#173F3A' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  heroLight: { ...typography.heroLight, fontSize: 25, lineHeight: 31, color: '#64827C' },
+  heroBold: { ...typography.hero, fontSize: 27, lineHeight: 33, color: '#173F3A' },
   searchBar: {
-    marginTop: spacing.lg,
+    marginTop: 21, borderRadius: 19, borderWidth: 1,
+    borderColor: '#D7EAE5', backgroundColor: '#FFFFFF',
+    elevation: 3,
   },
   searchInner: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 10,
+    height: 56, flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 18, gap: 12,
   },
-  searchPlaceholder: {
-    color: colors.textMuted,
-    fontSize: 15,
-    fontWeight: '500',
-  },
+  searchPlaceholder: { color: '#78928C', fontSize: 14, fontWeight: '500' },
   sectionHead: {
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl, marginBottom: 15,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  viewAll: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.accentDark,
-  },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: '#173F3A' },
+  viewAll: { fontSize: 13, fontWeight: '800', color: '#078F83' },
   actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-    marginBottom: spacing.xxl,
+    flexDirection: 'row', flexWrap: 'wrap', gap: 11, marginBottom: 25,
   },
-  actionWrap: {
-    width: '47%',
-    flexGrow: 1,
-  },
+  actionWrap: { width: '47%', flexGrow: 1 },
   actionBtn: {
-    minHeight: 54,
+    minHeight: 62, borderRadius: 19, backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#D9ECE7', elevation: 2,
   },
   actionInner: {
-    minHeight: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: spacing.lg,
+    minHeight: 62, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'center', gap: 9, paddingHorizontal: 10,
   },
-  actionLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.md,
-  },
-  tipsWrap: {
-    gap: spacing.md,
-    marginBottom: spacing.xxl,
-  },
+  actionLabel: { fontSize: 14, fontWeight: '700', color: '#244D47' },
+  skeletonRow: { flexDirection: 'row', paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
+  tipsWrap: { gap: 11, marginBottom: 27 },
   sectionTitleInline: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 2,
+    fontSize: 19, fontWeight: '800', color: '#173F3A', marginBottom: 3,
   },
   tipCard: {
-    paddingVertical: 4,
+    paddingVertical: 10, paddingHorizontal: 13,
+    borderRadius: 19, backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#DDEEE9', elevation: 2,
   },
-  tipRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-  },
+  tipRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   tipIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 42, height: 42, borderRadius: 15,
+    backgroundColor: '#E2F6F0', alignItems: 'center', justifyContent: 'center',
   },
-  tipTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  tipBody: {
-    marginTop: 2,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.textSecondary,
-  },
-  productsWrap: {
-    marginHorizontal: -spacing.xl,
-  },
-  products: {
-    paddingLeft: spacing.xl,
-    paddingRight: spacing.xl,
-  },
+  tipTitle: { fontSize: 14, fontWeight: '800', color: '#204740' },
+  tipBody: { marginTop: 4, fontSize: 12, lineHeight: 17, color: '#718A84' },
+  productsWrap: { marginHorizontal: -spacing.xl },
+  products: { paddingLeft: spacing.xl, paddingRight: spacing.xl, paddingBottom: 12 },
 });

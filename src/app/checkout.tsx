@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -69,7 +69,7 @@ export default function CheckoutScreen() {
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
   const [testCardHint, setTestCardHint] = useState(
-    'Success: 4111111111111111 · Decline: 4000000000000002 · Expiry 12/30 · CVV 123',
+    'Success: 4111111111111111 Ã‚Â· Decline: 4000000000000002 Ã‚Â· Expiry 12/30 Ã‚Â· CVV 123',
   );
   const [successTestCard, setSuccessTestCard] = useState<{
     number: string;
@@ -109,7 +109,7 @@ export default function CheckoutScreen() {
       beginCheckout();
       // RootNavigation switches to AuthNavigator; CheckoutResume reopens after re-auth.
     }
-    // Do not clear pendingCheckout here — resume after sign-in depends on it.
+    // Do not clear pendingCheckout here Ã¢â‚¬â€ resume after sign-in depends on it.
     // placeOrder / CheckoutResume clear it after a successful handoff.
   }, [isAuthenticated, beginCheckout]);
 
@@ -156,7 +156,7 @@ export default function CheckoutScreen() {
             `CVV ${success?.cvvHint || decline?.cvvHint || '123'}`,
           ]
             .filter(Boolean)
-            .join(' · '),
+            .join(' Ã‚Â· '),
         );
       })
       .catch(() => undefined);
@@ -244,6 +244,7 @@ export default function CheckoutScreen() {
     <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}>
       <ScreenHeader title="Checkout" />
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -259,7 +260,7 @@ export default function CheckoutScreen() {
                 <Text style={styles.cardTitle}>{selectedStore?.name ?? 'Selected pharmacy'}</Text>
                 <Text style={styles.cardMeta}>
                   {selectedStore?.address ?? 'Store address'}
-                  {selectedStore?.openUntil ? ` · Open until ${selectedStore.openUntil}` : ''}
+                  {selectedStore?.openUntil ? ` Ã‚Â· Open until ${selectedStore.openUntil}` : ''}
                 </Text>
               </View>
             </GlassCard>
@@ -304,12 +305,12 @@ export default function CheckoutScreen() {
                 </Text>
                 <Text style={styles.cardMeta}>
                   {!canDeliver
-                    ? 'Required for Express/Standard. Without it, only Store Pickup works — and pickup is not assigned to riders.'
+                    ? 'Required for Express/Standard. Without it, only Store Pickup works Ã¢â‚¬â€ and pickup is not assigned to riders.'
                     : address.line}
                 </Text>
                 {canDeliver && !addressReady ? (
                   <Text style={styles.warnMeta}>
-                    Incomplete — tap to complete {missingAddressFields(address).join(', ')}
+                    Incomplete Ã¢â‚¬â€ tap to complete {missingAddressFields(address).join(', ')}
                   </Text>
                 ) : null}
               </View>
@@ -321,7 +322,7 @@ export default function CheckoutScreen() {
         {!isPickup && addressReady && canDeliver ? (
           <>
             <Text style={styles.section}>Nearby pharmacies that can deliver</Text>
-            {nearbyStatus === 'loading' ? <Text style={styles.cardMeta}>Checking coverage…</Text> : null}
+            {nearbyStatus === 'loading' ? <Text style={styles.cardMeta}>Checking coverageÃ¢â‚¬Â¦</Text> : null}
             {nearbyStatus === 'unavailable' ? (
               <Text style={styles.warnMeta}>{nearbyMessage || 'No pharmacies deliver to this address.'}</Text>
             ) : null}
@@ -336,6 +337,7 @@ export default function CheckoutScreen() {
               return (
                 <Pressable
                   key={store.id}
+                  style={{ marginBottom: spacing.sm }}
                   onPress={() => {
                     if (store.canFulfillAll) {
                       void selectStoreForCheckout(store.id).catch((error: unknown) => {
@@ -370,8 +372,8 @@ export default function CheckoutScreen() {
                       </Text>
                     </View>
                     <Text style={styles.cardMeta}>
-                      Fee {formatMoney(store.deliveryFee)} · ETA ~{store.etaMinutes} min
-                      {store.openUntil ? ` · Open until ${store.openUntil}` : ''}
+                      Fee {formatMoney(store.deliveryFee)} Ã‚Â· ETA ~{store.etaMinutes} min
+                      {store.openUntil ? ` Ã‚Â· Open until ${store.openUntil}` : ''}
                     </Text>
                     {!store.canFulfillAll ? (
                       <Text style={styles.warnMeta}>Some cart items may ship from another pharmacy</Text>
@@ -393,27 +395,38 @@ export default function CheckoutScreen() {
           {deliveryOptions.map((option) => {
             const selected = option.id === selectedDeliveryId;
             return (
-              <Pressable key={option.id} onPress={() => setSelectedDeliveryId(option.id)}>
+              <Pressable
+                key={option.id}
+                onPress={() => setSelectedDeliveryId(option.id)}
+                style={styles.deliveryPressable}
+              >
                 <GlassCard
                   intensity="soft"
                   style={[styles.deliveryCard, selected && styles.deliverySelected]}
                 >
-                  <Text style={styles.deliveryTitle}>
-                    {option.title}
-                    {option.highlighted ? ' ⚡' : ''}
-                  </Text>
-                  <Text style={styles.cardMeta}>
-                    {quote && option.id === selectedDeliveryId && quote.etaMinutes
-                      ? `About ${quote.etaMinutes} min`
-                      : option.eta}
-                  </Text>
-                  <Text style={styles.free}>
-                    {quote
-                      ? option.id === selectedDeliveryId
-                        ? formatMoney(quote.deliveryCharge)
-                        : option.priceLabel
-                      : option.priceLabel}
-                  </Text>
+                  <View style={styles.deliveryInfo}>
+                    <Text style={styles.deliveryTitle}>
+                      {option.title}
+                      {option.highlighted ? ' âš¡' : ''}
+                    </Text>
+                    <Text style={styles.cardMeta}>
+                      {quote && option.id === selectedDeliveryId && quote.etaMinutes
+                        ? `About ${quote.etaMinutes} min`
+                        : option.eta}
+                    </Text>
+                  </View>
+                  <View style={styles.deliveryPriceWrap}>
+                    <Text style={styles.free}>
+                      {quote
+                        ? option.id === selectedDeliveryId
+                          ? formatMoney(quote.deliveryCharge)
+                          : option.priceLabel
+                        : option.priceLabel}
+                    </Text>
+                    <Text style={selected ? styles.deliverySelectedText : styles.deliveryChooseText}>
+                      {selected ? 'SELECTED' : 'TAP TO SELECT'}
+                    </Text>
+                  </View>
                 </GlassCard>
               </Pressable>
             );
@@ -429,11 +442,11 @@ export default function CheckoutScreen() {
                 <Text style={styles.cardTitle}>{store.storeName}</Text>
                 {store.items.map((item) => (
                   <Text key={item.productId} style={styles.cardMeta}>
-                    {item.quantity}× {item.name} · {formatMoney(item.lineTotal)}
+                    {item.quantity}Ãƒâ€” {item.name} Ã‚Â· {formatMoney(item.lineTotal)}
                   </Text>
                 ))}
                 <Text style={styles.cardMeta}>
-                  Delivery {formatMoney(store.deliveryCharge)} · ETA ~{store.etaMinutes} min · Store total{' '}
+                  Delivery {formatMoney(store.deliveryCharge)} Ã‚Â· ETA ~{store.etaMinutes} min Ã‚Â· Store total{' '}
                   {formatMoney(store.total)}
                 </Text>
               </View>
@@ -454,11 +467,20 @@ export default function CheckoutScreen() {
         ) : null}
 
         {quote?.requiresPrescription ? (
-          <Text style={styles.cardMeta}>
-            {prescriptionNumber
-              ? `Using verified prescription ${prescriptionNumber}`
-              : 'Prescription medicines need pharmacist verification before place order.'}
-          </Text>
+          <View style={{ gap: spacing.sm }}>
+            <Text style={styles.cardMeta}>
+              {prescriptionNumber
+                ? `Using verified prescription ${prescriptionNumber}`
+                : 'Prescription medicines need pharmacist verification before place order.'}
+            </Text>
+            {!prescriptionNumber ? (
+              <PrimaryButton
+                label="Upload Prescription"
+                variant="outline"
+                onPress={() => router.push('/scan')}
+              />
+            ) : null}
+          </View>
         ) : null}
         {quoteError && !checkoutPlan?.split ? (
           <Text style={styles.errorText}>
@@ -490,22 +512,22 @@ export default function CheckoutScreen() {
               <Text style={styles.cardTitle}>{formatMoney(quote.bfpCharge)}</Text>
             </View>
           ) : null}
-          <View style={styles.chargeRow}>
-            <Text style={styles.cardTitle}>Total</Text>
+          <View style={[styles.chargeRow, styles.totalChargeRow]}>
+            <Text style={styles.totalChargeLabel}>Total</Text>
             <Text style={styles.cardTitle}>{formatMoney(quote?.total ?? total)}</Text>
           </View>
         </GlassCard>
 
         <Text style={styles.section}>Payment</Text>
         <Text style={styles.paymentHint}>
-          Cash on Delivery creates an unpaid order. Debit and Credit use the backend TEST MODE simulator —
+          Cash on Delivery creates an unpaid order. Debit and Credit use the backend TEST MODE simulator Ã¢â‚¬â€
           no real card charge and no live gateway credentials.
         </Text>
         {paymentMethods.map((method) => {
           const selected = method.id === selectedPaymentId;
           return (
             <Pressable key={method.id} onPress={() => setSelectedPaymentId(method.id)}>
-              <GlassCard intensity="soft" style={styles.paymentCard}>
+              <GlassCard intensity="soft" style={[styles.paymentCard, selected && styles.paymentCardSelected]}>
                 <View
                   style={[
                     styles.payBadge,
@@ -599,7 +621,7 @@ export default function CheckoutScreen() {
       <View style={styles.footer}>
         <View>
           <Text style={styles.footerMeta}>
-            {cartCount} items · {delivery?.title ?? 'Delivery'}
+            {cartCount} items Ã‚Â· {delivery?.title ?? 'Delivery'}
           </Text>
           {orderError ? <Text style={styles.errorText}>{orderError}</Text> : null}
           <Text style={styles.footerTotal}>{formatMoney(quote?.total ?? total)}</Text>
@@ -608,7 +630,7 @@ export default function CheckoutScreen() {
           label={
             processing
               ? needsCardForm
-                ? 'Paying…'
+                ? 'PayingÃ¢â‚¬Â¦'
                 : 'Processing...'
               : cartCount === 0
                 ? 'Cart is empty'
@@ -650,7 +672,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: 24,
+    paddingBottom: 160,
   },
   section: {
     marginTop: spacing.lg,
@@ -671,7 +693,26 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   chargesCard: {
-    gap: 8,
+    gap: 12,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  totalChargeRow: {
+    marginTop: 8,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingHorizontal: 12,
+    borderTopWidth: 0,
+    borderRadius: 14,
+    backgroundColor: colors.accentSoft,
+  },
+  totalChargeLabel: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.text,
   },
   cardForm: {
     flexDirection: 'column',
@@ -697,6 +738,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     width: '100%',
+    minHeight: 30,
+    gap: 12,
   },
   homeIcon: {
     width: 36,
@@ -732,31 +775,81 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   deliveryRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
+    flexDirection: 'column',
+    gap: 10,
+  },
+  deliveryPressable: {
+    width: '100%',
   },
   deliveryCard: {
-    flex: 1,
+    width: '100%',
+    minHeight: 76,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
     borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderColor: colors.border,
+    borderRadius: 18,
+    backgroundColor: colors.glassStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   deliverySelected: {
-    borderColor: colors.borderStrong,
+    borderColor: colors.primary,
+    backgroundColor: colors.accentSoft,
+  },
+  deliveryInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   deliveryTitle: {
-    fontWeight: '700',
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
     color: colors.text,
   },
+  deliveryPriceWrap: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    minWidth: 90,
+  },
   free: {
-    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 19,
     color: colors.accentDark,
+    fontWeight: '800',
+  },
+  deliverySelectedText: {
+    marginTop: 5,
+    fontSize: 9,
+    letterSpacing: 0.7,
+    fontWeight: '900',
+    color: colors.primary,
+  },
+  deliveryChooseText: {
+    marginTop: 5,
+    fontSize: 9,
+    letterSpacing: 0.5,
     fontWeight: '700',
+    color: colors.textSecondary,
   },
   paymentCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 76,
+    padding: 14,
     marginBottom: spacing.md,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.glassStrong,
+  },
+  paymentCardSelected: {
+    borderColor: colors.primary,
+    borderWidth: 2,
+    backgroundColor: colors.accentSoft,
   },
   payBadge: {
     minWidth: 52,
@@ -821,6 +914,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   footerMeta: {
     color: colors.textSecondary,
@@ -858,3 +955,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
   },
 });
+
+
+
+
+

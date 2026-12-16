@@ -14,11 +14,9 @@ class MainApplication : Application(), ReactApplication {
       context = applicationContext,
       packageList =
         PackageList(this).packages.apply {
-          // Packages that cannot be autolinked yet can be added manually here.
+          // Packages that cannot be autolinked yet can be added manually here, for example:
+          // add(MyReactNativePackage())
         },
-      // When false, JS loads from assets://index.android.bundle instead of Metro.
-      // Prevents repeating "Unable to load script" when adb reverse to :8081 drops.
-      useDevSupport = BuildConfig.HERA_USE_METRO,
     )
   }
 

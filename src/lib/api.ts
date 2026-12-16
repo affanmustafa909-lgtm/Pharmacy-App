@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as Keychain from 'react-native-keychain';
 
@@ -135,6 +135,20 @@ export type ProfileUser = {
   phone: string;
   city: string;
   role: string;
+  dateOfBirth?: string;
+  gender?: string;
+  allergies?: string;
+  profilePhoto?: string | null;
+};
+
+export type ProfileUpdateInput = {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  dateOfBirth: string;
+  gender: string;
+  allergies: string;
 };
 
 async function fetchOnce(
@@ -457,6 +471,14 @@ export async function loadAuthenticatedDataUri(path: string): Promise<string> {
 
 export async function loadProfile() {
   const payload = (await request('/auth/me')) as { user: ProfileUser };
+  return payload.user;
+}
+
+export async function updateCustomerProfile(input: ProfileUpdateInput) {
+  const payload = (await request('/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })) as { user: ProfileUser };
   return payload.user;
 }
 
