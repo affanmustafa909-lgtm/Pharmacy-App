@@ -1,0 +1,11 @@
+diff --git a/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt b/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt
+--- a/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt
++++ b/node_modules/react-native-svg/android/src/main/jni/CMakeLists.txt
+@@ -49,6 +49,7 @@
+ target_link_libraries(
+   react_codegen_rnsvg
+   fbjni
++  c++_shared
+ )
+
+ target_include_directories(

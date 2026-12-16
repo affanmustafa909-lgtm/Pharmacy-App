@@ -1,4 +1,4 @@
-import React, {
+﻿import React, {
   createContext,
   useCallback,
   useContext,
@@ -41,6 +41,8 @@ import {
   setSessionInvalidatedListener,
   simulateCardPayment,
   updateAddress,
+  updateCustomerProfile,
+  type ProfileUpdateInput,
   validatePromo,
   type AuthCredentials,
   type ChargeQuote,
@@ -75,6 +77,7 @@ import {
   loadPendingCheckout,
   loadStoredStoreId,
   savePendingCheckout,
+  savePendingPhoto,
   saveStoredStoreId,
   type PendingCheckout,
 } from '../lib/session';
@@ -121,6 +124,7 @@ type AppContextValue = {
   catalogStatus: 'loading' | 'ready' | 'error';
   catalogError: string;
   user: ProfileUser | null;
+  updateProfile: (input: ProfileUpdateInput) => Promise<ProfileUser>;
   orderCount: number;
   quote: ChargeQuote | null;
   cart: CartItem[];
@@ -477,10 +481,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const previousUserId = user?.id;
     await clearCustomerSession();
     await clearPersistedCart();
     setPendingCheckout(null);
     void savePendingCheckout(null);
+    await savePendingPhoto(null);
+    if (previousUserId) {
+      void import('@/lib/offlineScanner').then(({ clearAccountOfflineData }) =>
+        clearAccountOfflineData(previousUserId),
+      );
+    }
     setAuthStatus('signedOut');
     setUser(null);
     setProducts([]);
@@ -512,7 +523,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setConfirmSplit(false);
     setNearbyStores([]);
     setNearbyMessage(null);
-  }, []);
+  }, [user?.id]);
 
   const refreshUnreadNotifications = useCallback(async (knownCount?: number) => {
     if (typeof knownCount === 'number') {
@@ -563,7 +574,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [cart, cartReady]);
 
   useEffect(() => {
-    return subscribeCurrency(() => setCurrencyCode(getCurrencyConfig().code));
+    const unsubscribe = subscribeCurrency(() => setCurrencyCode(getCurrencyConfig().code));
+    return () => { unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -763,7 +775,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void saveStoredStoreId(id);
   }, []);
 
-  // Mid-request 401 clears Keychain in api.ts — mirror that into React so AuthNavigator becomes reachable.
+  // Mid-request 401 clears Keychain in api.ts â€” mirror that into React so AuthNavigator becomes reachable.
   useEffect(() => {
     setSessionInvalidatedListener(() => {
       setAuthStatus((prev) => {
@@ -1215,7 +1227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addressId: isPickup ? undefined : selectedAddressId || undefined,
       });
       setCheckoutPlan(plan);
-      // Never auto-confirm a newly discovered split — surface the checkbox first.
+      // Never auto-confirm a newly discovered split â€” surface the checkbox first.
       if (plan.split && !confirmSplit) {
         throw new Error(plan.message || 'Confirm the multi-store split before placing orders');
       }
@@ -1370,7 +1382,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addressLine: isPickup ? store?.address || primary.addressLine : primary.addressLine,
         recipientName: primary.recipientName || recipientName,
         recipientPhone: primary.recipientPhone || recipientPhone,
-        // Never invent a rider — only use backend-assigned values.
+        // Never invent a rider â€” only use backend-assigned values.
         riderName,
         riderPhone: primary.riderPhone ?? null,
         waitingForRider: selectedDeliveryId !== 'pickup' && !riderName,
@@ -1395,20 +1407,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           selectedDeliveryId === 'pickup'
             ? [
                 { id: 'confirmed', title: 'Order confirmed', timeLabel: 'Just now', completed: true },
-                { id: 'packed', title: 'Preparing for pickup', timeLabel: '—', completed: false },
-                { id: 'ready', title: 'Ready for pickup', timeLabel: '—', completed: false },
-                { id: 'collected', title: 'Collected', timeLabel: '—', completed: false },
+                { id: 'packed', title: 'Preparing for pickup', timeLabel: 'â€”', completed: false },
+                { id: 'ready', title: 'Ready for pickup', timeLabel: 'â€”', completed: false },
+                { id: 'collected', title: 'Collected', timeLabel: 'â€”', completed: false },
               ]
             : [
                 { id: 'confirmed', title: 'Order confirmed', timeLabel: 'Just now', completed: true },
                 {
                   id: 'packed',
                   title: riderName ? 'Rider assigned' : 'Waiting for rider assignment',
-                  timeLabel: riderName ? 'Just now' : '—',
+                  timeLabel: riderName ? 'Just now' : 'â€”',
                   completed: Boolean(riderName),
                 },
-                { id: 'on_way', title: 'On the way', timeLabel: '—', completed: false },
-                { id: 'delivered', title: 'Delivered', timeLabel: '—', completed: false },
+                { id: 'on_way', title: 'On the way', timeLabel: 'â€”', completed: false },
+                { id: 'delivered', title: 'Delivered', timeLabel: 'â€”', completed: false },
               ],
       };
       setLastOrder(order);
@@ -1458,6 +1470,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateProfile = useCallback(async (input: ProfileUpdateInput) => {
+    const updatedUser = await updateCustomerProfile(input);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
   const isAuthenticated = authStatus === 'signedIn' && Boolean(user) && hasCustomerSession();
 
   const value = useMemo(
@@ -1477,6 +1494,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       catalogStatus,
       catalogError,
       user,
+      updateProfile,
       orderCount,
       quote,
       cart,
@@ -1559,6 +1577,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       catalogStatus,
       catalogError,
       user,
+      updateProfile,
       orderCount,
       quote,
       cart,
@@ -1628,3 +1647,6 @@ export function useApp() {
   if (!ctx) throw new Error('useApp must be used within AppProvider');
   return ctx;
 }
+
+
+

@@ -1,4 +1,5 @@
-import { router } from '@/navigation/router';
+﻿import { router } from '@/navigation/router';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import {
@@ -11,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartItemCard } from '@/components/CartItemCard';
-import { GlassCard, GlassEmptyState, GlassInput } from '@/components/glass';
+import { GlassCard, GlassInput } from '@/components/glass';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
 import { formatMoney } from '@/lib/format';
@@ -38,8 +39,6 @@ export default function CartScreen() {
     refreshCatalog,
     beginCheckout,
     isAuthenticated,
-    selectedStore,
-    selectedStoreId,
   } = useApp();
   const [code, setCode] = useState(activePromo?.code ?? '');
   const [promoError, setPromoError] = useState('');
@@ -63,75 +62,54 @@ export default function CartScreen() {
       >
         {cart.length === 0 ? (
           <View style={styles.empty}>
-            <GlassEmptyState
-              icon={catalogStatus === 'error' ? 'cloud-offline-outline' : 'bag-outline'}
-              title={catalogStatus === 'error' ? 'Could not load medicines' : 'Your cart is empty'}
-              message={
-                catalogStatus === 'loading'
-                  ? 'Loading the catalog…'
-                  : catalogStatus === 'error'
-                    ? catalogError
-                    : 'Browse medicines and add them to your cart.'
-              }
-              actionLabel={catalogStatus === 'loading' ? undefined : 'Browse products'}
-              onAction={catalogStatus === 'loading' ? undefined : () => router.push('/')}
-            />
+            <View style={styles.emptyIconOuter}>
+              <View style={styles.emptyIconInner}>
+                <Ionicons
+                  name={catalogStatus === 'error' ? 'cloud-offline-outline' : 'bag-handle-outline'}
+                  size={38}
+                  color={colors.primary}
+                />
+              </View>
+            </View>
+            <Text style={styles.emptyTitle}>
+              {catalogStatus === 'error' ? 'Medicines unavailable' : 'Your cart is waiting'}
+            </Text>
+            <Text style={styles.emptyBody}>
+              {catalogStatus === 'loading'
+                ? 'Loading medicines for you…'
+                : catalogStatus === 'error'
+                  ? catalogError
+                  : 'Looks like you have not added anything yet. Explore medicines and find what you need.'}
+            </Text>
+            {catalogStatus !== 'loading' ? (
+              <Pressable style={styles.emptyButton} onPress={() => router.push('/')}>
+                <Text style={styles.emptyButtonText}>
+                  {catalogStatus === 'error' ? 'Try browsing' : 'Explore medicines'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+            <Text style={styles.emptyHint}>Your selected items will appear here.</Text>
           </View>
         ) : (
           <>
             {storeSwitchMessage ? <Text style={styles.emptyBody}>{storeSwitchMessage}</Text> : null}
             {quoteError ? <Text style={styles.emptyBody}>{quoteError}</Text> : null}
-            <View style={[styles.selectedStoreBanner, shadows.soft]}>
-              <Ionicons name="storefront-outline" size={16} color={colors.accentDark} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.selectedStoreLabel}>Selected shopping store</Text>
-                <Text style={styles.selectedStoreName}>
-                  {selectedStore?.name ||
-                    (selectedStoreId ? 'Selected store loading…' : 'No store selected yet')}
-                </Text>
-              </View>
-              <Pressable onPress={() => router.push('/pharmacies')}>
-                <Text style={styles.changeStore}>Browse</Text>
-              </Pressable>
-            </View>
-            {(() => {
-              const storeNames = Array.from(
-                new Set(
-                  cart
-                    .map((item) => getProduct(item.productId)?.storeName)
-                    .filter((name): name is string => Boolean(name)),
-                ),
-              );
-              return storeNames.length > 1 ? (
-                <Text style={styles.emptyBody}>
-                  Multi-store cart · {storeNames.join(' · ')}. Checkout can split across pharmacies
-                  when needed. Items are never silently deleted.
-                </Text>
-              ) : storeNames.length === 1 ? (
-                <Text style={styles.emptyBody}>Cart items from {storeNames[0]}.</Text>
-              ) : null;
-            })()}
-            {cart.map((item) => {
-              const product = getProduct(item.productId);
-              if (!product) {
+            <GlassCard intensity="strong" padded={false} style={styles.itemsCard}>
+              {cart.map((item) => {
+                const product = getProduct(item.productId);
+                if (!product) return null;
                 return (
-                  <View key={item.productId} style={styles.missingCard}>
-                    <Text style={styles.emptyTitle}>Loading item…</Text>
-                    <Text style={styles.emptyBody}>
-                      Keeping this line in your cart while product details refresh.
-                    </Text>
+                  <View key={item.productId} style={styles.itemShell}>
+                    <CartItemCard
+                      product={product}
+                      quantity={item.quantity}
+                      onChangeQuantity={(qty) => setQuantity(item.productId, qty)}
+                    />
                   </View>
                 );
-              }
-              return (
-                <CartItemCard
-                  key={item.productId}
-                  product={product}
-                  quantity={item.quantity}
-                  onChangeQuantity={(qty) => setQuantity(item.productId, qty)}
-                />
-              );
-            })}
+              })}
+            </GlassCard>
 
             <GlassCard intensity="soft" style={styles.promo}>
               <View style={styles.promoRow}>
@@ -178,13 +156,13 @@ export default function CartScreen() {
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Delivery</Text>
                 <Text style={styles.summaryValue}>
-                  {quote ? formatMoney(quote.deliveryCharge ?? 0) : '—'}
+                  {quote ? formatMoney(quote.deliveryCharge ?? 0) : 'â€”'}
                 </Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Service</Text>
                 <Text style={styles.summaryValue}>
-                  {quote ? formatMoney(quote.serviceCharge ?? 0) : '—'}
+                  {quote ? formatMoney(quote.serviceCharge ?? 0) : 'â€”'}
                 </Text>
               </View>
               {quote && (quote.bfpCharge ?? 0) > 0 ? (
@@ -204,13 +182,13 @@ export default function CartScreen() {
       </ScrollView>
 
       {cart.length > 0 ? (
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 72 }]}>
+        <View style={[styles.footer, { bottom: 88 + insets.bottom + 12, paddingBottom: 12 }]}>
           <PrimaryButton
-            label={`Checkout · ${formatMoney(total)}`}
+            label={`Checkout Â· ${formatMoney(total)}`}
             onPress={() => {
               const next = beginCheckout();
               if (next === 'auth' || !isAuthenticated) {
-                // AuthNavigator remounts via session/authStatus — do not push SignIn onto Main.
+                // AuthNavigator remounts via session/authStatus â€” do not push SignIn onto Main.
                 return;
               }
               router.push('/checkout');
@@ -223,13 +201,6 @@ export default function CartScreen() {
 }
 
 const styles = StyleSheet.create({
-  missingCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    gap: 4,
-  },
   screen: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -258,7 +229,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  emptyTitle: {
+  emptyIconOuter: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: '#E6F7F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22,
+  },
+  emptyIconInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyButton: {
+    marginTop: 22,
+    minWidth: 190,
+    minHeight: 48,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    backgroundColor: '#2DB8A8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  emptyHint: {
+    marginTop: 14,
+    color: '#7A9290',
+    fontSize: 12,
+    textAlign: 'center',
+  },  emptyTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: colors.text,
@@ -268,34 +276,25 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     textAlign: 'center',
   },
-  selectedStoreBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+  itemsCard: {
     marginBottom: spacing.md,
+    gap: 10,
+    padding: 10,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  selectedStoreLabel: {
-    color: colors.textSecondary,
-    fontSize: 12,
-  },
-  selectedStoreName: {
-    color: colors.text,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  changeStore: {
-    color: colors.accentDark,
-    fontWeight: '700',
-    fontSize: 13,
+  itemShell: {
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   promo: {
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
-    paddingVertical: spacing.sm,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   promoRow: {
     flexDirection: 'row',
@@ -312,21 +311,31 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   apply: {
+    minHeight: 48,
     backgroundColor: colors.primary,
     borderRadius: radii.pill,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   applyText: {
     color: colors.primaryContrast,
     fontWeight: '700',
   },
   summary: {
-    gap: 12,
+    gap: 14,
+    padding: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 26,
+    gap: 12,
   },
   summaryLabel: {
     color: colors.textSecondary,
@@ -362,3 +371,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
 });
+
+
+
+

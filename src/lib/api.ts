@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as Keychain from 'react-native-keychain';
 
@@ -135,6 +135,20 @@ export type ProfileUser = {
   phone: string;
   city: string;
   role: string;
+  dateOfBirth?: string;
+  gender?: string;
+  allergies?: string;
+  profilePhoto?: string | null;
+};
+
+export type ProfileUpdateInput = {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  dateOfBirth: string;
+  gender: string;
+  allergies: string;
 };
 
 async function fetchOnce(
@@ -460,6 +474,14 @@ export async function loadProfile() {
   return payload.user;
 }
 
+export async function updateCustomerProfile(input: ProfileUpdateInput) {
+  const payload = (await request('/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })) as { user: ProfileUser };
+  return payload.user;
+}
+
 export async function forgotPassword(email: string) {
   return request('/auth/forgot-password', {
     method: 'POST',
@@ -544,9 +566,7 @@ export async function loadSuggestions(q: string): Promise<SearchSuggestion[]> {
 }
 
 export async function loadCategories(storeId?: string): Promise<string[]> {
-  const params = new URLSearchParams();
-  if (storeId) params.set('storeId', storeId);
-  const suffix = params.toString() ? `?${params}` : '';
+  const suffix = storeId ? `?storeId=${encodeURIComponent(storeId)}` : '';
   const payload = (await request(`/catalog/categories${suffix}`)) as { categories: string[] };
   return payload.categories.filter(Boolean);
 }
@@ -578,66 +598,6 @@ export async function notifyBackInStock(productId: string) {
   }) as Promise<{ id: string; active: boolean }>;
 }
 
-function formatStoreDistanceKm(km: number | null | undefined): string {
-  if (km == null || !Number.isFinite(km)) return '';
-  if (km < 1) return `${Math.max(1, Math.round(km * 1000))} m`;
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
-}
-
-type CatalogStorePayload = {
-  id: string;
-  name: string;
-  address: string;
-  city?: string;
-  country?: string;
-  deliveryCities?: string[];
-  maxDeliveryDistanceKm?: number | null;
-  openUntil: string;
-  rating: number;
-  phone?: string;
-  pharmacist?: string;
-  mapLat?: number | null;
-  mapLng?: number | null;
-  weeklyHours?: Record<string, { open: string; close: string } | null>;
-  closedDays?: string[];
-  status?: string;
-  isOpen?: boolean;
-  acceptingOrders?: boolean;
-  deliveryDistanceKm?: number | null;
-  available?: boolean;
-  orderEligible?: boolean;
-  orderEligibilityReason?: string | null;
-};
-
-function toPharmacy(store: CatalogStorePayload): Pharmacy {
-  const distance = formatStoreDistanceKm(store.deliveryDistanceKm);
-  return {
-    id: store.id,
-    name: store.name,
-    distance,
-    deliveryDistanceKm: store.deliveryDistanceKm ?? null,
-    openUntil: store.openUntil,
-    rating: store.rating,
-    address: store.address,
-    city: store.city,
-    country: store.country,
-    deliveryCities: Array.isArray(store.deliveryCities) ? store.deliveryCities : [],
-    maxDeliveryDistanceKm: store.maxDeliveryDistanceKm ?? null,
-    phone: store.phone,
-    pharmacist: store.pharmacist,
-    mapLat: store.mapLat ?? null,
-    mapLng: store.mapLng ?? null,
-    weeklyHours: store.weeklyHours ?? {},
-    closedDays: Array.isArray(store.closedDays) ? store.closedDays : [],
-    status: store.status,
-    isOpen: store.isOpen,
-    acceptingOrders: store.acceptingOrders,
-    available: store.available,
-    orderEligible: store.orderEligible,
-    orderEligibilityReason: store.orderEligibilityReason ?? null,
-  };
-}
-
 export async function loadStores(query?: {
   addressId?: string;
   lat?: number;
@@ -650,18 +610,33 @@ export async function loadStores(query?: {
 }): Promise<Pharmacy[]> {
   const params = new URLSearchParams();
   if (query?.addressId) params.set('addressId', query.addressId);
-  if (query?.lat != null && Number.isFinite(query.lat)) params.set('lat', String(query.lat));
-  if (query?.lng != null && Number.isFinite(query.lng)) params.set('lng', String(query.lng));
-  if (query?.city?.trim()) params.set('city', query.city.trim());
-  if (query?.country?.trim()) params.set('country', query.country.trim());
-  if (query?.q?.trim()) params.set('q', query.q.trim());
+  if (query?.lat != null) params.set('lat', String(query.lat));
+  if (query?.lng != null) params.set('lng', String(query.lng));
+  if (query?.city) params.set('city', query.city);
+  if (query?.country) params.set('country', query.country);
+  if (query?.q) params.set('q', query.q);
   if (query?.sort) params.set('sort', query.sort);
   if (query?.openOnly) params.set('openOnly', '1');
   const suffix = params.toString() ? `?${params}` : '';
   const payload = (await request(`/catalog/stores${suffix}`)) as {
-    stores: CatalogStorePayload[];
+    stores: {
+      id: string;
+      name: string;
+      address: string;
+      openUntil: string;
+      rating: number;
+      pharmacist?: string;
+    }[];
   };
-  return payload.stores.map(toPharmacy);
+  return payload.stores.map((store) => ({
+    id: store.id,
+    name: store.name,
+    distance: 'Nearby',
+    openUntil: store.openUntil,
+    rating: store.rating,
+    address: store.address,
+    pharmacist: store.pharmacist,
+  }));
 }
 
 export async function loadStore(
@@ -674,17 +649,10 @@ export async function loadStore(
     country?: string;
   },
 ): Promise<Pharmacy> {
-  const params = new URLSearchParams();
-  if (query?.addressId) params.set('addressId', query.addressId);
-  if (query?.lat != null && Number.isFinite(query.lat)) params.set('lat', String(query.lat));
-  if (query?.lng != null && Number.isFinite(query.lng)) params.set('lng', String(query.lng));
-  if (query?.city?.trim()) params.set('city', query.city.trim());
-  if (query?.country?.trim()) params.set('country', query.country.trim());
-  const suffix = params.toString() ? `?${params}` : '';
-  const payload = (await request(`/catalog/stores/${encodeURIComponent(storeId)}${suffix}`)) as {
-    store: CatalogStorePayload;
-  };
-  return toPharmacy(payload.store);
+  const stores = await loadStores({ ...query });
+  const store = stores.find((item) => item.id === storeId);
+  if (!store) throw new Error('Pharmacy not found or unavailable');
+  return store;
 }
 
 export async function loadReminders(): Promise<Reminder[]> {
@@ -920,21 +888,6 @@ export async function loadMobileConfig(): Promise<{ config: MobileConfig; promos
   return request('/catalog/mobile-config') as Promise<{ config: MobileConfig; promos: PromoInfo[] }>;
 }
 
-export async function loadSystemCurrency() {
-  return request('/system/currency') as Promise<{
-    currency: {
-      code: 'PKR' | 'USD';
-      symbol: string;
-      name: string;
-      locale: string;
-      fractionDigits: number;
-      convertsAmounts: false;
-      updatedAt: string | null;
-    };
-    note?: string;
-  }>;
-}
-
 export async function validatePromo(code: string): Promise<PromoInfo> {
   const params = new URLSearchParams({ code: code.trim() });
   return request(`/catalog/promos/validate?${params}`) as Promise<PromoInfo>;
@@ -1087,7 +1040,7 @@ export async function sendPharmacistMessage(text: string, storeId?: string) {
   return payload.message;
 }
 
-export async function chatWithHeraAi(input: { message: string; storeId?: string }) {
+export async function chatWithHeraAi(input: { message: string; storeId?: string; history?: Array<{ role: 'user' | 'assistant'; text: string }> }) {
   return request('/ai/chat', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -1150,6 +1103,58 @@ export type ScanIdentifyResult = {
   message: string;
   safetyNote: string;
   queryUsed: string;
+  matchStatus?: ScanMatchStatus;
+  matchLabel?: string;
+  exactMatch?: CatalogProduct | MedicineAlternative | null;
+  possibleMatches?: Array<{
+    matchLabel: string;
+    reasons: string[];
+    product: CatalogProduct | MedicineAlternative;
+    isExactSubstitute?: boolean;
+  }>;
+  extractedFields?: ExtractedMedicineFields;
+  pendingMedicine?: { id: string; status: string; verified: boolean } | null;
+  availability?: {
+    selectedStore: {
+      productId: string;
+      storeId: string;
+      storeName: string;
+      price: number;
+      stock: number;
+      inStock: boolean;
+      selected: boolean;
+    } | null;
+    otherStores: Array<{
+      productId: string;
+      storeId: string;
+      storeName: string;
+      price: number;
+      stock: number;
+      inStock: boolean;
+      selected: boolean;
+    }>;
+  } | null;
+  verificationStatus?: string;
+  visionAvailable?: boolean;
+  visionUnavailableReason?: string | null;
+  needsAssistanceRecommended?: boolean;
+  ai?: {
+    status?: string;
+    ok?: boolean;
+    provider?: string;
+    model?: string;
+    confidenceLevel?: 'high' | 'medium' | 'low';
+    confidenceScore?: number;
+    uncertainFields?: string[];
+    uncertaintyReason?: string;
+    expiryDate?: string | null;
+    batchNumber?: string | null;
+    barcode?: string | null;
+    errorCode?: string | null;
+    errorMessage?: string | null;
+  } | null;
+  ocrText?: string;
+  safety?: MedicineSafetyBundle | null;
 };
 
 export async function identifyScannedMedicine(input: {
@@ -1299,7 +1304,7 @@ export type SimulatedPayment = SimulatedPaymentResult;
 
 export async function loadPublishedTestCards() {
   return request('/payments/test-cards') as Promise<{
-    testMode?: boolean;
+    testMode: true;
     notice: string;
     cards: Array<{
       number: string;
@@ -1647,3 +1652,287 @@ export async function placeCheckout(input: {
     }[];
   }>;
 }
+
+
+export type ScanMatchStatus =
+  | 'exact'
+  | 'possible'
+  | 'unidentified'
+  | 'pending_review'
+  | 'failed';
+
+export type ExtractedMedicineFields = {
+  name: string;
+  brand: string;
+  genericName: string;
+  strength: string;
+  dosageForm: string;
+  manufacturer: string;
+  packSize: string;
+};
+
+export type MedicineSafetyBundle = {
+  allergy: {
+    status: 'known_match' | 'possible_match' | 'insufficient_ingredient_info' | 'no_known_match';
+    message: string;
+    matches: Array<Record<string, unknown>>;
+    escalateToPharmacist: boolean;
+    ingredientInfoComplete: boolean;
+  };
+  interactions: {
+    status: 'found' | 'no_verified_record' | 'insufficient_ingredient_info' | 'unavailable';
+    message: string;
+    interactions: Array<{
+      severity: string;
+      summary: string;
+      concern: string;
+      nextStep: string;
+      sourceName: string;
+      sourceReference: string;
+      verificationStatus: string;
+      lastVerifiedAt: string | null;
+      ingredients: string[];
+    }>;
+    escalateToPharmacist: boolean;
+    providerAvailable: boolean;
+  };
+  monograph: {
+    available: boolean;
+    verificationStatus: string;
+    message: string;
+    monograph: Record<string, unknown> | null;
+  };
+  disclaimer: string;
+};
+
+export type ScanHistoryItem = {
+  id: string;
+  method: string;
+  barcode: string | null;
+  queryText: string;
+  status: ScanMatchStatus | string;
+  matchLabel: string;
+  storeId: string | null;
+  createdAt: string;
+  product: {
+    id: string;
+    name: string;
+    brand: string;
+    genericName: string;
+    strength: string;
+    unitLabel: string;
+    imageUrl: string;
+    available: boolean;
+  } | null;
+  pendingMedicine: { id: string; status: string; nameHint: string; barcode: string | null } | null;
+};
+
+export type CustomerAllergyItem = {
+  id: string;
+  enteredName: string;
+  genericName: string;
+  reaction: string;
+  matchStatus: string;
+  medicineId: string | null;
+  legacyImported?: boolean;
+  createdAt: string;
+};
+
+export type CustomerMedicationItem = {
+  id: string;
+  enteredName: string;
+  genericName: string;
+  matchStatus: string;
+  medicineId: string | null;
+  productId: string | null;
+  active: boolean;
+  createdAt: string;
+};
+
+export async function loadScanHistory(page = 1, limit = 20) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request(`/scan-history/mine?${params}`) as Promise<{
+    page: number;
+    limit: number;
+    total: number;
+    items: ScanHistoryItem[];
+  }>;
+}
+
+export async function deleteScanHistoryItem(id: string) {
+  await request(`/scan-history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function deleteAllScanHistory() {
+  return request('/scan-history/mine', { method: 'DELETE' }) as Promise<{ deleted: number }>;
+}
+
+/** Live barcode scan with match classification + history when authenticated. */
+
+export async function scanBarcodeCode(code: string, storeId?: string): Promise<ScanIdentifyResult> {
+  return request('/catalog/scan/barcode', {
+    method: 'POST',
+    body: JSON.stringify({ code, storeId }),
+  }) as Promise<ScanIdentifyResult>;
+}
+
+export async function submitMedicineInfoReport(input: {
+  category: string;
+  description: string;
+  productId?: string;
+  medicineId?: string;
+  pendingMedicineId?: string;
+  scanHistoryId?: string;
+}) {
+  return request('/medicine-reports', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{ report: { id: string; status: string } }>;
+}
+
+export async function loadMyMedicineInfoReports() {
+  return request('/medicine-reports/mine') as Promise<{
+    items: Array<{ id: string; status: string; category: string; description: string; createdAt: string }>;
+  }>;
+}
+
+export async function submitScannerAssistance(input: {
+  question: string;
+  context?: string;
+  storeId?: string;
+  productId?: string;
+  medicineId?: string;
+  pendingMedicineId?: string;
+  scanHistoryId?: string;
+}) {
+  return request('/scanner-assistance', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{ request: { id: string; status: string }; threadId: string }>;
+}
+
+export async function loadMyScannerAssistance() {
+  return request('/scanner-assistance/mine') as Promise<{
+    items: Array<{ id: string; status: string; question: string; createdAt: string }>;
+  }>;
+}
+
+/** Lookup medicine by barcode, QR payload, or SKU. */
+
+export async function loadCustomerAllergies() {
+  return request('/safety/allergies') as Promise<{
+    items: CustomerAllergyItem[];
+    legacyFreeText: string;
+  }>;
+}
+
+export async function createCustomerAllergy(input: {
+  enteredName: string;
+  genericName?: string;
+  reaction?: string;
+  medicineId?: string;
+}) {
+  return request('/safety/allergies', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{ item: CustomerAllergyItem }>;
+}
+
+export async function updateCustomerAllergy(
+  id: string,
+  input: {
+    enteredName?: string;
+    genericName?: string;
+    reaction?: string;
+    medicineId?: string | null;
+  },
+) {
+  return request(`/safety/allergies/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }) as Promise<{ item: CustomerAllergyItem }>;
+}
+
+export async function deleteCustomerAllergy(id: string) {
+  await request(`/safety/allergies/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function loadCustomerMedications() {
+  return request('/safety/medications') as Promise<{ items: CustomerMedicationItem[] }>;
+}
+
+export async function createCustomerMedication(input: {
+  enteredName: string;
+  genericName?: string;
+  medicineId?: string;
+  productId?: string;
+}) {
+  return request('/safety/medications', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{ item: CustomerMedicationItem }>;
+}
+
+export async function deleteCustomerMedication(id: string) {
+  await request(`/safety/medications/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function checkMedicineSafety(input: {
+  medicineId?: string;
+  productId?: string;
+  genericName?: string;
+  activeIngredients?: string;
+  name?: string;
+  brand?: string;
+  medicationIds?: string[];
+}) {
+  return request('/safety/check', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<MedicineSafetyBundle>;
+}
+
+export async function loadMedicineMonograph(medicineId: string) {
+  return request(`/safety/monograph/${encodeURIComponent(medicineId)}`) as Promise<{
+    available: boolean;
+    verificationStatus: string;
+    message: string;
+    monograph: Record<string, unknown> | null;
+  }>;
+}
+
+export async function syncScanHistoryOffline(items: Array<Record<string, unknown>>) {
+  return request('/scan-history/sync', {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+  }) as Promise<{ synced: number; results: Array<{ clientId: string; id: string; created: boolean }> }>;
+}
+
+export async function loadOfflineMedicineIndex(storeId?: string) {
+  const params = new URLSearchParams({ limit: '2000' });
+  if (storeId) params.set('storeId', storeId);
+  return request(`/catalog/offline-index?${params}`) as Promise<{
+    generatedAt: string;
+    itemCount: number;
+    disclaimer: string;
+    offlineOcrAvailable: boolean;
+    offlineOcrNote: string;
+    items: Array<Record<string, unknown>>;
+  }>;
+}
+
+export async function loadSystemCurrency() {
+  return request('/system/currency') as Promise<{
+    currency: {
+      code: 'PKR' | 'USD';
+      symbol: string;
+      name: string;
+      locale: string;
+      fractionDigits: number;
+      convertsAmounts: false;
+      updatedAt: string | null;
+    };
+    note?: string;
+  }>;
+}
+

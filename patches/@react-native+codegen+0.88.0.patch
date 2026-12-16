@@ -1,0 +1,12 @@
+diff --git a/node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js b/node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js
+index f60625f..66bb9e1 100644
+--- a/node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js
++++ b/node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js
+@@ -71,6 +71,7 @@ target_link_libraries(
+   react_codegen_${targetName}
+   fbjni
+   jsi
++  c++_shared
+   # We need to link different libraries based on whether we are building rncore or not, that's necessary
+   # because we want to break a circular dependency between react_codegen_rncore and reactnative
+   ${targetName !== 'rncore' ? 'reactnative' : 'folly_runtime glog react_debug react_nativemodule_core react_renderer_componentregistry react_renderer_core react_renderer_debug react_renderer_graphics react_renderer_imagemanager react_renderer_mapbuffer react_utils rrc_image rrc_view turbomodulejsijni yoga'}

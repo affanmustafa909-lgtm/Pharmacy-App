@@ -42,7 +42,7 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
   }));
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - 12, 4) }]}>
+    <View style={[styles.wrap, { height: 88 + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
       <View style={[styles.barShell, shadows.float]}>
         {Platform.OS === 'ios' ? (
           <BlurView blurType="light" blurAmount={24} style={StyleSheet.absoluteFill} />
@@ -125,13 +125,17 @@ export function FloatingTabBar({ state, navigation, navigateToTab }: TabBarProps
 
 const styles = StyleSheet.create({
   wrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
     paddingHorizontal: 18,
   },
   barShell: {
     width: '100%',
     maxWidth: 420,
-    height: 78,
+    height: 72,
     borderRadius: 28,
     overflow: 'visible',
     justifyContent: 'center',
@@ -142,7 +146,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: Platform.OS === 'ios' ? colors.glassSoft : colors.glassStrong,
     borderRadius: 28,
-    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
@@ -183,7 +186,7 @@ const styles = StyleSheet.create({
   },
   scanPress: {
     alignItems: 'center',
-    marginTop: -10,
+    marginTop: -18,
   },
   scanBtn: {
     width: 56,
@@ -201,6 +204,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   badge: {
+    position: 'absolute',
     top: -2,
     right: 2,
     minWidth: 16,
@@ -217,7 +221,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
-
 
 
 

@@ -102,7 +102,7 @@ export default function ProductDetailScreen() {
       });
       return;
     }
-    // Missing from local catalog — fetch by id instead of falling back to products[0].
+    // Missing from local catalog â€” fetch by id instead of falling back to products[0].
     if (!id) {
       setProductMissing(true);
       return;
@@ -186,10 +186,10 @@ export default function ProductDetailScreen() {
         <CircleButton icon="chevron-back" onPress={goBack} />
         <Text style={styles.title}>
           {catalogStatus === 'loading' && !productMissing
-            ? 'Loading medicine…'
+            ? 'Loading medicineâ€¦'
             : productMissing
               ? 'This medicine was not found.'
-              : 'Loading medicine…'}
+              : 'Loading medicineâ€¦'}
         </Text>
         {productMissing ? (
           <PrimaryButton label="Go back" onPress={goBack} style={{ marginTop: 16 }} />
@@ -273,16 +273,16 @@ export default function ProductDetailScreen() {
           <Text style={styles.metaLine}>
             {[product.genericName && `Generic: ${product.genericName}`, product.strength && `Strength: ${product.strength}`]
               .filter(Boolean)
-              .join(' · ')}
+              .join(' Â· ')}
           </Text>
           <Text style={styles.metaLine}>
             {[product.brand && `Manufacturer: ${product.brand}`, product.storeName]
               .filter(Boolean)
-              .join(' · ')}
+              .join(' Â· ')}
           </Text>
           <Text style={styles.metaLine}>
             {product.inStock
-              ? `In stock${product.stock != null ? ` · ${product.stock} units` : ''}`
+              ? `In stock${product.stock != null ? ` Â· ${product.stock} units` : ''}`
               : 'Out of stock at this store'}
           </Text>
           {product.rxRequired ? (
@@ -361,7 +361,7 @@ export default function ProductDetailScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.storeName}>{store.storeName}</Text>
                       <Text style={styles.unitPrice}>
-                        {store.inStock ? `${store.stock} in stock` : 'Out of stock'} · Open until {store.openUntil}
+                        {store.inStock ? `${store.stock} in stock` : 'Out of stock'} Â· Open until {store.openUntil}
                       </Text>
                     </View>
                     <Text style={styles.storePrice}>{formatMoney(store.price)}</Text>
@@ -371,18 +371,19 @@ export default function ProductDetailScreen() {
             </GlassCard>
           ) : null}
 
-          <GlassCard intensity="soft" style={styles.altBlock}>
-            <Text style={styles.storeTitle}>Same formula / Alternatives</Text>
-            <Text style={styles.unitPrice}>
-              {altsSafety ||
-                'Formula matches are not a clinical interchangeability claim. Ask a pharmacist before substituting.'}
-            </Text>
-            {altsLoading ? <Text style={styles.unitPrice}>Loading alternatives…</Text> : null}
-            {altsError ? <Text style={styles.notifyMsg}>{altsError}</Text> : null}
-            {!altsLoading && !altsError && exactAlts.length === 0 && relatedAlts.length === 0 ? (
-              <Text style={styles.unitPrice}>{altsMessage || 'No same-formula alternatives found.'}</Text>
-            ) : null}
-            {[...exactAlts, ...relatedAlts].map((item, index) => {
+          <GlassCard intensity="soft" padded={false} style={styles.altBlock}>
+            <View style={styles.altInfo}>
+              <Text style={styles.storeTitle}>Same formula / Alternatives</Text>
+              <Text style={styles.unitPrice}>
+                {altsSafety ||
+                  'Formula matches are not a clinical interchangeability claim. Ask a pharmacist before substituting.'}
+              </Text>
+              {altsLoading ? <Text style={styles.unitPrice}>Loading alternatives…</Text> : null}
+              {altsError ? <Text style={styles.notifyMsg}>{altsError}</Text> : null}
+              {!altsLoading && !altsError && exactAlts.length === 0 && relatedAlts.length === 0 ? (
+                <Text style={styles.unitPrice}>{altsMessage || 'No same-formula alternatives found.'}</Text>
+              ) : null}
+            </View>            {[...exactAlts, ...relatedAlts].map((item, index) => {
               const mapped = toProduct(item, index);
               return (
                 <Pressable
@@ -394,10 +395,10 @@ export default function ProductDetailScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.storeName}>{item.name}</Text>
                     <Text style={styles.unitPrice}>
-                      {[item.brand, item.strength, item.unitLabel, item.matchLabel].filter(Boolean).join(' · ')}
+                      {[item.brand, item.strength, item.unitLabel, item.matchLabel].filter(Boolean).join(' Â· ')}
                     </Text>
                     <Text style={styles.unitPrice}>
-                      {item.inStock ? 'In stock' : 'Out of stock'} · {formatMoney(item.price)}
+                      {item.inStock ? 'In stock' : 'Out of stock'} Â· {formatMoney(item.price)}
                     </Text>
                   </View>
                 </Pressable>
@@ -414,9 +415,9 @@ export default function ProductDetailScreen() {
         <PrimaryButton
           label={
             product.rxRequired && product.inStock
-              ? `Add ${qty} · Rx required`
+              ? `Add ${qty} Â· Rx required`
               : product.inStock
-                ? `Add ${qty} · ${formatMoney(lineTotal)}`
+                ? `Add ${qty} Â· ${formatMoney(lineTotal)}`
                 : 'Unavailable'
           }
           icon="bag-outline"
@@ -564,7 +565,16 @@ const styles = StyleSheet.create({
   },
   altBlock: {
     marginTop: spacing.xl,
-    gap: 8,
+    width: '100%',
+    alignSelf: 'stretch',
+    minHeight: 120,
+    paddingHorizontal: 0,
+    paddingVertical: 14,
+    borderRadius: 18,
+  },
+  altInfo: {
+    paddingHorizontal: 14,
+    gap: 10,
   },
   altThumb: {
     width: 52,
@@ -579,9 +589,18 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   storeRow: {
+    width: '100%',
+    alignSelf: 'stretch',
+    marginHorizontal: 0,
+    minHeight: 84,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   storeName: {
     fontWeight: '700',
@@ -627,3 +646,4 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
   },
 });
+
