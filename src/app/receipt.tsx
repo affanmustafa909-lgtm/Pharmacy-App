@@ -1,4 +1,4 @@
-import Ionicons from 'react-native-vector-icons/Ionicons';
+﻿import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +17,7 @@ import ViewShot, { captureRef, type ViewShotRef } from 'react-native-view-shot';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useToast } from '@/context/ToastContext';
 import { loadReceipt } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import type { RootStackParamList } from '@/navigation/types';
@@ -119,7 +120,7 @@ function StoreBlock({
         <View style={styles.payPill}>
           <Ionicons name="card-outline" size={14} color={colors.accentDark} />
           <Text style={styles.payPillText}>
-            {[paymentLabel, paymentStatus].filter(Boolean).join(' · ')}
+            {[paymentLabel, paymentStatus].filter(Boolean).join(' Â· ')}
           </Text>
         </View>
       ) : null}
@@ -128,6 +129,7 @@ function StoreBlock({
 }
 
 export default function ReceiptScreen() {
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<RootStackParamList, 'Receipt'>>();
   const orderId = route.params?.orderId ?? '';
@@ -171,7 +173,7 @@ export default function ReceiptScreen() {
         fileName: `Hera-Receipt-${receipt.id}`,
       });
       const fileUrl = uri.startsWith('file://') ? uri : `file://${uri}`;
-      // Image-only share — avoid `message` so Android does not open a "Sharing text" sheet.
+      // Image-only share â€” avoid `message` so Android does not open a "Sharing text" sheet.
       await Share.open({
         title: `Hera receipt ${receipt.id}`,
         subject: `Hera Pharmacy receipt ${receipt.id}`,
@@ -183,7 +185,7 @@ export default function ReceiptScreen() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       if (!/cancel|dismiss/i.test(message)) {
-        Alert.alert('Share failed', message || 'Could not share receipt image');
+        showToast(message || 'Could not share receipt image', 'error');
       }
     } finally {
       setSharing(false);
@@ -219,7 +221,7 @@ export default function ReceiptScreen() {
                 <View style={styles.metaGrid}>
                   <View style={styles.metaCell}>
                     <Text style={styles.metaLabel}>Date</Text>
-                    <Text style={styles.metaValue}>{formatWhen(receipt.createdAt) || '—'}</Text>
+                    <Text style={styles.metaValue}>{formatWhen(receipt.createdAt) || 'â€”'}</Text>
                   </View>
                   <View style={styles.metaCell}>
                     <Text style={styles.metaLabel}>Status</Text>
@@ -294,7 +296,7 @@ export default function ReceiptScreen() {
             </ViewShot>
 
             <PrimaryButton
-              label={sharing ? 'Preparing image…' : 'Share receipt'}
+              label={sharing ? 'Preparing imageâ€¦' : 'Share receipt'}
               icon="share-outline"
               loading={sharing}
               onPress={() => void onShare()}
@@ -446,3 +448,4 @@ const styles = StyleSheet.create({
   backLink: { alignItems: 'center', paddingVertical: 12 },
   backLinkText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
 });
+

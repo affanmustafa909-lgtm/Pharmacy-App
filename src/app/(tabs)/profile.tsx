@@ -21,9 +21,13 @@ const MENU_SECTIONS = [
     title: 'HEALTH & WELLNESS',
     items: [
       { label: 'Prescriptions', icon: 'document-text-outline' as const, href: '/prescriptions' },
+      { label: 'Family Healthcare', icon: 'people-outline' as const, href: '/family' },
       { label: 'Reminders', icon: 'alarm-outline' as const, href: '/reminders' },
+      { label: 'Subscriptions', icon: 'repeat-outline' as const, href: '/subscriptions' },
+      { label: 'Medicine Cabinet', icon: 'medkit-outline' as const, href: '/medicine-cabinet' },
       { label: 'Favorites', icon: 'heart-outline' as const, href: '/favorites' },
       { label: 'Notifications', icon: 'notifications-outline' as const, href: '/notifications' },
+      { label: 'Notification settings', icon: 'options-outline' as const, href: '/notification-settings' },
     ],
   },
   {
@@ -209,7 +213,7 @@ export default function ProfileScreen() {
         </Pressable>
       </GlassCard>
 
-      <Text style={styles.footer}>HERA PHARMACY  â€¢  YOUR HEALTH, OUR CARE</Text>
+      <Text style={styles.footer}>HERA PHARMACY  Ã¢â‚¬Â¢  YOUR HEALTH, OUR CARE</Text>
     </ScrollView>
   );
 }
@@ -347,6 +351,7 @@ const styles = StyleSheet.create({
     fontWeight: '800', letterSpacing: 1, marginTop: 28, marginBottom: 12,
   },
 });
+
 
 
 

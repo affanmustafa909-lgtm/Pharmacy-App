@@ -1,4 +1,5 @@
-﻿import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+﻿import { HeraAlertHost } from '@/context/HeraAlert';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useRef } from 'react';
@@ -18,6 +19,7 @@ import ForgotPasswordScreen from '@/app/auth';
 import CheckoutScreen from '@/app/checkout';
 import FavoritesScreen from '@/app/favorites';
 import NotificationsScreen from '@/app/notifications';
+import NotificationSettingsScreen from '@/app/notification-settings';
 import OnboardingScreen from '@/app/onboarding';
 import OrderSuccessScreen from '@/app/order-success';
 import OrderChatScreen from '@/app/order-chat';
@@ -30,19 +32,26 @@ import PrescriptionsScreen from '@/app/prescriptions';
 import ProductScreen from '@/app/product/[id]';
 import ReceiptScreen from '@/app/receipt';
 import RemindersScreen from '@/app/reminders';
+import SubscriptionsScreen from '@/app/subscriptions';
+import SubscriptionFormScreen from '@/app/subscription-form';
+import SubscriptionDetailScreen from '@/app/subscription-detail';
 import ReorderScreen from '@/app/reorder';
 import ScanScreen from '@/app/scan';
 import ScanHistoryScreen from '@/app/scan-history';
 import MedicineSafetyScreen from '@/app/medicine-safety';
+import MedicineCabinetScreen from '@/app/medicine-cabinet';
 import SearchScreen from '@/app/search';
+import FamilyScreen from '@/app/family';
 import SignInScreen from '@/app/sign-in';
 import SignUpScreen from '@/app/sign-up';
 import TrackOrderScreen from '@/app/track-order';
 import WriteReviewScreen from '@/app/write-review';
 import WriteProductReviewScreen from '@/app/write-review';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
+import { NotificationBannerHost } from '@/components/NotificationBannerHost';
 import { MedicalBackground } from '@/components/MedicalBackground';
 import { AppProvider, useApp } from '@/context/AppContext';
+import { ToastProvider } from '@/context/ToastContext';
 import { hydrateLanguage } from '@/i18n';
 import { hasSeenOnboarding } from '@/lib/onboarding';
 import { navigationRef } from '@/navigation/router';
@@ -185,6 +194,8 @@ function MainNavigator() {
         component={MedicineSafetyScreen}
         options={{ animation: 'slide_from_right', animationDuration: 320 }}
       />
+      <Stack.Screen name="MedicineCabinet" component={MedicineCabinetScreen} />
+      <Stack.Screen name="Family" component={FamilyScreen} />
       <Stack.Screen
         name="Search"
         component={SearchScreen}
@@ -218,8 +229,12 @@ function MainNavigator() {
         options={{ animation: 'slide_from_right', animationDuration: 340 }}
       />
       <Stack.Screen name="Reminders" component={RemindersScreen} />
+      <Stack.Screen name="Subscriptions" component={SubscriptionsScreen} />
+      <Stack.Screen name="SubscriptionForm" component={SubscriptionFormScreen} />
+      <Stack.Screen name="SubscriptionDetail" component={SubscriptionDetailScreen} />
       <Stack.Screen name="Prescriptions" component={PrescriptionsScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
       <Stack.Screen name="Orders" component={OrdersScreen} />
       <Stack.Screen name="Favorites" component={FavoritesScreen} />
       <Stack.Screen name="Reorder" component={ReorderScreen} />
@@ -292,16 +307,20 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppProvider>
+        <ToastProvider>
+          <AppProvider>
           <StatusBar barStyle="dark-content" />
           <View style={{ flex: 1 }}>
             <MedicalBackground />
             <View style={{ flex: 1, zIndex: 1 }} pointerEvents="box-none" collapsable={false}>
               <RootNavigation />
             </View>
+            <NotificationBannerHost />
           </View>
-        </AppProvider>
-      </SafeAreaProvider>
+            </AppProvider>
+          <HeraAlertHost />
+          </ToastProvider>
+        </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
@@ -319,5 +338,7 @@ const styles = StyleSheet.create({
     color: colors.accentDark,
   },
 });
+
+
 
 

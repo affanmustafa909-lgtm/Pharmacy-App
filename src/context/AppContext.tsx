@@ -33,6 +33,7 @@ import {
   loadSystemCurrency,
   loginCustomer,
   persistCustomerSession,
+  completeSubscriptionRefill,
   placeCheckout,
   planCheckout,
   registerCustomer,
@@ -63,6 +64,8 @@ import {
   isSimulatedCardPayment,
 } from '../lib/customerCleanup';
 import { clearPersistedCart, loadPersistedCart, persistCart } from '../lib/cartStorage';
+import { loadPendingRefillId, savePendingRefillId } from '../lib/pendingRefill';
+import { startCustomerPushSession, stopCustomerPushSession } from '../lib/pushNotifications';
 import {
   checkoutItemsFingerprint,
   remapCartToStoreCatalog,
@@ -341,6 +344,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setOrderCount(nextOrders.length);
       setUnreadNotificationCount(notifications.unreadCount ?? 0);
+      void startCustomerPushSession().catch(() => undefined);
       if (mobile) {
         setAppCurrency(
           mobile.config.currencyConfig ??
@@ -482,6 +486,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const previousUserId = user?.id;
+    await stopCustomerPushSession().catch(() => undefined);
     await clearCustomerSession();
     await clearPersistedCart();
     setPendingCheckout(null);
@@ -600,7 +605,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         void refreshCurrency();
-        if (hasCustomerSession()) void refreshUnreadNotifications();
+        if (hasCustomerSession()) {
+          void refreshUnreadNotifications();
+          void startCustomerPushSession().catch(() => undefined);
+        }
       }
     });
     return () => {
@@ -1425,6 +1433,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setLastOrder(order);
       setOrderCount((count) => count + 1);
+      const pendingRefillId = await loadPendingRefillId();
+      if (pendingRefillId) {
+        try {
+          await completeSubscriptionRefill(pendingRefillId, {
+            orderNumber: order.id,
+          });
+          await savePendingRefillId(null);
+        } catch {
+          // Keep the approved refill open if this order does not match it.
+        }
+      }
       setCart([]);
       void clearPersistedCart();
       setActivePromo(null);

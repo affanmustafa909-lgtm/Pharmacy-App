@@ -1,4 +1,4 @@
-import { router } from '@/navigation/router';
+﻿import { router } from '@/navigation/router';
 import type { RootStackParamList } from '@/navigation/types';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -20,6 +20,7 @@ import { OrderTimeline } from '@/components/OrderTimeline';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
 import { API_BASE, loadOrderTracking, type OrderTrackingPayload } from '@/lib/api';
 import { formatLocationAge, hasPharmacyMapCoords } from '@/lib/customerCleanup';
 import { buildTrackingSteps } from '@/lib/trackSteps';
@@ -46,7 +47,7 @@ function buildMapHtml(tracking: OrderTrackingPayload) {
       : tracking.rider?.latitude != null
         ? 'fresh'
         : 'unavailable');
-  // Fresh coords only — never plot stale points as a live rider marker.
+  // Fresh coords only â€” never plot stale points as a live rider marker.
   const riderLat = freshness === 'fresh' ? tracking.rider?.latitude : null;
   const riderLng = freshness === 'fresh' ? tracking.rider?.longitude : null;
   const hasRider = riderLat != null && riderLng != null;
@@ -100,6 +101,7 @@ function buildMapHtml(tracking: OrderTrackingPayload) {
 }
 
 export default function TrackOrderScreen() {
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const { lastOrder } = useApp();
   const route = useRoute<RouteProp<RootStackParamList, 'TrackOrder'>>();
@@ -186,11 +188,11 @@ export default function TrackOrderScreen() {
 
   const onCall = () => {
     if (!riderAssigned) {
-      Alert.alert('No rider yet', 'A rider has not been assigned to this order.');
+      showToast('A rider has not been assigned to this order.', 'warning');
       return;
     }
     if (!riderPhone) {
-      Alert.alert('No phone', 'Rider phone number is not available yet.');
+      showToast('Rider phone number is not available yet.', 'warning');
       return;
     }
     void Linking.openURL(`tel:${riderPhone}`);
@@ -199,7 +201,7 @@ export default function TrackOrderScreen() {
   const onChat = () => {
     if (!orderNumber) return;
     if (!riderAssigned) {
-      Alert.alert('No rider yet', 'Chat opens after a rider is assigned to this order.');
+      showToast('Chat opens after a rider is assigned to this order.', 'warning');
       return;
     }
     router.push(`/order-chat?orderNumber=${encodeURIComponent(orderNumber)}`);
@@ -224,7 +226,7 @@ export default function TrackOrderScreen() {
             <View style={[styles.map, styles.mapPlaceholder]}>
               <Text style={styles.placeholderText}>
                 {loading
-                  ? 'Loading map…'
+                  ? 'Loading mapâ€¦'
                   : error ||
                     (!storeHasCoords && !hasLiveRiderCoords
                       ? freshness === 'stale'
@@ -270,10 +272,10 @@ export default function TrackOrderScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.riderName}>
-                {riderName ? `${riderName} · Hera Rider` : 'Rider not assigned yet'}
+                {riderName ? `${riderName} Â· Hera Rider` : 'Rider not assigned yet'}
               </Text>
               {riderVehicle && riderAssigned ? (
-                <Text style={styles.riderMeta}>Vehicle · {riderVehicle}</Text>
+                <Text style={styles.riderMeta}>Vehicle Â· {riderVehicle}</Text>
               ) : null}
               {riderPhone && riderAssigned ? (
                 <Text style={styles.riderMeta}>{riderPhone}</Text>
@@ -282,7 +284,7 @@ export default function TrackOrderScreen() {
               {riderAssigned ? (
                 <Text style={styles.stale}>
                   GPS status: {freshness}
-                  {ageLabel ? ` · updated ${ageLabel}` : ''}
+                  {ageLabel ? ` Â· updated ${ageLabel}` : ''}
                 </Text>
               ) : (
                 <Text style={styles.waiting}>
@@ -389,3 +391,4 @@ const styles = StyleSheet.create({
   error: { ...typography.caption, color: colors.danger },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
 });
+

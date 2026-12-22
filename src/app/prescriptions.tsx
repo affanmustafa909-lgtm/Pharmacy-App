@@ -1,7 +1,8 @@
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
-import { useFocusEffect } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useRoute } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
+import type { RootStackParamList } from '@/navigation/types';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +22,13 @@ function statusLabel(status: string) {
   return status;
 }
 
-function PrescriptionImage({ path }: { path: string }) {
+function PrescriptionImage({
+  path,
+  familyMemberId,
+}: {
+  path: string;
+  familyMemberId?: string;
+}) {
   const [uri, setUri] = useState('');
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +38,7 @@ function PrescriptionImage({ path }: { path: string }) {
       setUri(path);
       return;
     }
-    void loadAuthenticatedDataUri(path)
+    void loadAuthenticatedDataUri(path, familyMemberId)
       .then((next) => {
         if (!cancelled) setUri(next);
       })
@@ -41,13 +48,19 @@ function PrescriptionImage({ path }: { path: string }) {
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, familyMemberId]);
   if (!uri) return null;
   return <Image source={{ uri }} style={styles.image} />;
 }
 
 export default function PrescriptionsScreen() {
   const insets = useSafeAreaInsets();
+  const route = useRoute<RouteProp<RootStackParamList, 'Prescriptions'>>();
+  const familyMemberId = route.params?.familyMemberId;
+  const familyMemberName = route.params?.familyMemberName;
+  const isCaregiver = route.params?.isCaregiver === true;
+  const canViewPrescriptions =
+    !isCaregiver || route.params?.canViewPrescriptions === true;
   const { setPrescriptionNumber } = useApp();
   const [items, setItems] = useState<Prescription[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -55,19 +68,29 @@ export default function PrescriptionsScreen() {
   const [busyId, setBusyId] = useState('');
 
   const refresh = useCallback(() => {
+    if (!canViewPrescriptions) {
+      setItems([]);
+      setStatus('ready');
+      return;
+    }
+
     setStatus('loading');
-    void loadPrescriptions()
+    setError('');
+    void loadPrescriptions(familyMemberId)
       .then((next) => {
         setItems(next);
         setStatus('ready');
-        const verified = next.find((item) => item.status === 'approved');
-        setPrescriptionNumber(verified?.number ?? null);
+
+        if (!isCaregiver) {
+          const verified = next.find((item) => item.status === 'approved');
+          setPrescriptionNumber(verified?.number ?? null);
+        }
       })
       .catch((err: unknown) => {
         setStatus('error');
         setError(err instanceof Error ? err.message : 'Could not load prescriptions');
       });
-  }, [setPrescriptionNumber]);
+  }, [familyMemberId, canViewPrescriptions, isCaregiver, setPrescriptionNumber]);
 
   useFocusEffect(
     useCallback(() => {
@@ -75,14 +98,33 @@ export default function PrescriptionsScreen() {
     }, [refresh]),
   );
 
+  if (isCaregiver && !canViewPrescriptions) {
+    return (
+      <View style={[styles.screen, { paddingBottom: insets.bottom + 16 }]}>
+        <ScreenHeader
+          title={familyMemberName ? familyMemberName + ' prescriptions' : 'Prescription history'}
+        />
+        <View style={styles.content}>
+          <Text style={styles.warn}>
+            You do not have permission to view this family member's prescriptions.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + 16 }]}>
-      <ScreenHeader title="Prescription history" />
+      <ScreenHeader
+        title={familyMemberName ? familyMemberName + ' prescriptions' : 'Prescription history'}
+      />
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable style={[styles.talkBtn, shadows.soft]} onPress={() => router.push('/pharmacist-chat')}>
-          <Ionicons name="chatbubbles-outline" size={18} color={colors.accentDark} />
-          <Text style={styles.talkText}>Talk to pharmacist</Text>
-        </Pressable>
+        {!isCaregiver ? (
+          <Pressable style={[styles.talkBtn, shadows.soft]} onPress={() => router.push('/pharmacist-chat')}>
+            <Ionicons name="chatbubbles-outline" size={18} color={colors.accentDark} />
+            <Text style={styles.talkText}>Talk to pharmacist</Text>
+          </Pressable>
+        ) : null}
         {status === 'loading' ? <Text style={styles.meta}>Loading…</Text> : null}
         {status === 'error' ? <Text style={styles.meta}>{error}</Text> : null}
         {status === 'ready' && items.length === 0 ? (
@@ -104,7 +146,9 @@ export default function PrescriptionsScreen() {
                   .join(' · ')}
               </Text>
             ) : null}
-            {item.imageUrl ? <PrescriptionImage path={item.imageUrl} /> : null}
+            {item.imageUrl ? (
+              <PrescriptionImage path={item.imageUrl} familyMemberId={familyMemberId} />
+            ) : null}
             {item.imageReadable === false || item.status === 'needs_clearer_photo' ? (
               <Text style={styles.warn}>
                 This photo is unreadable or invalid. Replace it on this same request.
@@ -124,7 +168,8 @@ export default function PrescriptionsScreen() {
                     .join('\n')
                 : 'Not verified yet'}
             </Text>
-            {item.status === 'needs_clearer_photo' || item.imageReadable === false ? (
+            {!isCaregiver &&
+            (item.status === 'needs_clearer_photo' || item.imageReadable === false) ? (
               <Pressable
                 style={styles.replaceBtn}
                 disabled={busyId === item.number}

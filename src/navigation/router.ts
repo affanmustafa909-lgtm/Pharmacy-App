@@ -1,4 +1,4 @@
-﻿import {
+import {
   CommonActions,
   StackActions,
   createNavigationContainerRef,
@@ -19,6 +19,15 @@ type Target =
 function parse(path: string): Target {
   const [clean, queryString = ''] = path.split('?');
   const query = new URLSearchParams(queryString);
+  const familyContext = () => ({
+    familyMemberId: query.get('familyMemberId') || undefined,
+    familyMemberName: query.get('familyMemberName') || undefined,
+    canViewHealth: query.get('canViewHealth') === '1',
+    canManageMedications: query.get('canManageMedications') === '1',
+    canManageReminders: query.get('canManageReminders') === '1',
+    canViewPrescriptions: query.get('canViewPrescriptions') === '1',
+    isCaregiver: query.get('isCaregiver') === '1',
+  });
   const product = clean.match(/^\/product\/([^/]+)/);
   if (product) {
     return { kind: 'stack', name: 'Product', params: { id: product[1] } };
@@ -70,7 +79,9 @@ function parse(path: string): Target {
   }
   if (clean === '/scan') return { kind: 'stack', name: 'Scan' };
   if (clean === '/scan-history') return { kind: 'stack', name: 'ScanHistory' };
-  if (clean === '/medicine-safety') return { kind: 'stack', name: 'MedicineSafety' };
+  if (clean === '/family') return { kind: 'stack', name: 'Family' };
+  if (clean === '/medicine-safety') return { kind: 'stack', name: 'MedicineSafety', params: familyContext() };
+  if (clean === '/medicine-cabinet') return { kind: 'stack', name: 'MedicineCabinet' };
   if (clean === '/search') return { kind: 'stack', name: 'Search' };
   if (clean === '/checkout') return { kind: 'stack', name: 'Checkout' };
   if (clean === '/order-success') return { kind: 'stack', name: 'OrderSuccess' };
@@ -104,7 +115,25 @@ function parse(path: string): Target {
       params: { storeId: decodeURIComponent(storeDetail[1]) },
     };
   }
-  if (clean === '/reminders') return { kind: 'stack', name: 'Reminders' };
+  if (clean === '/reminders') return { kind: 'stack', name: 'Reminders', params: familyContext() };
+  if (clean === '/subscriptions') return { kind: 'stack', name: 'Subscriptions' };
+  if (clean === '/subscriptions/new') return { kind: 'stack', name: 'SubscriptionForm' };
+  const subscriptionEdit = clean.match(/^\/subscriptions\/([^/]+)\/edit$/);
+  if (subscriptionEdit) {
+    return {
+      kind: 'stack',
+      name: 'SubscriptionForm',
+      params: { id: decodeURIComponent(subscriptionEdit[1]) },
+    };
+  }
+  const subscriptionDetail = clean.match(/^\/subscriptions\/([^/]+)$/);
+  if (subscriptionDetail) {
+    return {
+      kind: 'stack',
+      name: 'SubscriptionDetail',
+      params: { id: decodeURIComponent(subscriptionDetail[1]) },
+    };
+  }
   if (clean === '/addresses/map' || clean.startsWith('/addresses/map/')) {
     const latitude = query.get('latitude');
     const longitude = query.get('longitude');
@@ -141,8 +170,9 @@ function parse(path: string): Target {
       },
     };
   }
-  if (clean === '/prescriptions') return { kind: 'stack', name: 'Prescriptions' };
+  if (clean === '/prescriptions') return { kind: 'stack', name: 'Prescriptions', params: familyContext() };
   if (clean === '/notifications') return { kind: 'stack', name: 'Notifications' };
+  if (clean === '/notification-settings') return { kind: 'stack', name: 'NotificationSettings' };
   if (clean === '/orders') return { kind: 'stack', name: 'Orders' };
   if (clean === '/favorites') return { kind: 'stack', name: 'Favorites' };
   const reorder = clean.match(/^\/reorder(?:\/([^/]+))?$/);
@@ -258,4 +288,5 @@ export const router = {
     );
   },
 };
+
 

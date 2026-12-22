@@ -5,7 +5,7 @@ import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/nati
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   Dimensions,
   Linking,
   Pressable,
@@ -20,6 +20,7 @@ import { CircleButton } from '@/components/CircleButton';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ProductCard } from '@/components/ProductCard';
 import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
 import { loadCatalog, loadCategories, loadStore } from '@/lib/api';
 import { colors, radii, shadows, spacing } from '@/theme';
 import type { Pharmacy, Product } from '@/types';
@@ -65,6 +66,7 @@ function formatHourLabel(value: string): string {
 
 export default function StoreDetailScreen() {
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const route = useRoute<RouteProp<RootStackParamList, 'StoreDetail'>>();
   const storeId = route.params?.storeId ?? '';
   const {
@@ -84,6 +86,7 @@ export default function StoreDetailScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [shopping, setShopping] = useState(false);
+  const [switchConfirmVisible, setSwitchConfirmVisible] = useState(false);
 
   const load = useCallback(async () => {
     if (!storeId) {
@@ -162,64 +165,62 @@ export default function StoreDetailScreen() {
       if (hours?.open && hours?.close) {
         return {
           label: day.label,
-          value: `${formatHourLabel(hours.open)} – ${formatHourLabel(hours.close)}`,
+          value: `${formatHourLabel(hours.open)} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ ${formatHourLabel(hours.close)}`,
         };
       }
       return null;
     }).filter((row): row is { label: string; value: string } => row != null);
   }, [store]);
 
+  const switchStore = async () => {
+    setSwitchConfirmVisible(false);
+    setShopping(true);
+    try {
+      await selectStoreForCheckout(storeId);
+      router.push('/');
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : 'Try again in a moment.',
+        'error',
+      );
+    } finally {
+      setShopping(false);
+    }
+  };
+
   const onShopHere = () => {
     if (!store?.orderEligible) {
-      Alert.alert(
-        'Store unavailable',
+      showToast(
         store?.orderEligibilityReason || 'This store is not accepting orders right now.',
+        'warning',
       );
       return;
     }
+
     if (store.available === false) {
-      Alert.alert(
-        'Outside delivery area',
-        'You can browse this store, but checkout is blocked for your current delivery address.',
+      showToast(
+        'Checkout is blocked for your current delivery address.',
+        'warning',
       );
       return;
     }
+
     if (isShoppingHere) {
       router.push('/');
       return;
     }
-    const run = async () => {
-      setShopping(true);
-      try {
-        await selectStoreForCheckout(storeId);
-        router.push('/');
-      } catch (err: unknown) {
-        Alert.alert(
-          'Could not switch store',
-          err instanceof Error ? err.message : 'Try again in a moment.',
-        );
-      } finally {
-        setShopping(false);
-      }
-    };
+
     if (cart.length && cartHasOtherStoreItems) {
-      Alert.alert(
-        'Switch shopping store?',
-        'Your cart has items from another pharmacy. Switching remaps matching medicines to this store and may drop unavailable items. Keep browsing to leave your cart unchanged.',
-        [
-          { text: 'Keep browsing', style: 'cancel' },
-          { text: 'Shop here', style: 'destructive', onPress: () => void run() },
-        ],
-      );
+      setSwitchConfirmVisible(true);
       return;
     }
-    void run();
-  };
 
+    void switchStore();
+  };
   const openPhone = () => {
     const phone = store?.phone?.trim();
     if (!phone) {
-      Alert.alert('Phone unavailable', 'This store has not published a phone number yet.');
+      showToast('This store has not published a phone number yet.', 'warning');
       return;
     }
     void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`);
@@ -227,7 +228,7 @@ export default function StoreDetailScreen() {
 
   const openMap = () => {
     if (store?.mapLat == null || store?.mapLng == null) {
-      Alert.alert('Map unavailable', 'A verified Pakistan map pin has not been set for this store.');
+      showToast('A verified Pakistan map pin has not been set for this store.', 'warning');
       return;
     }
     const url = `https://www.google.com/maps/search/?api=1&query=${store.mapLat},${store.mapLng}`;
@@ -277,10 +278,10 @@ export default function StoreDetailScreen() {
               {[
                 store.distance ? store.distance : null,
                 store.openUntil ? `Open until ${store.openUntil}` : null,
-                `★ ${store.rating}`,
+                `ÃƒÂ¢Ã‹Å“Ã¢â‚¬Â¦ ${store.rating}`,
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(' Ãƒâ€šÃ‚Â· ')}
             </Text>
             {store.pharmacist ? (
               <Text style={styles.meta}>Pharmacist: {store.pharmacist}</Text>
@@ -301,7 +302,7 @@ export default function StoreDetailScreen() {
             ) : (
               <Text style={styles.meta}>
                 Multi-city delivery list not configured
-                {store.city ? ` · store city ${store.city}` : ''}
+                {store.city ? ` Ãƒâ€šÃ‚Â· store city ${store.city}` : ''}
               </Text>
             )}
             {isShoppingHere ? <Text style={styles.shoppingHere}>Shopping here</Text> : null}
@@ -410,6 +411,39 @@ export default function StoreDetailScreen() {
           ) : null}
         </ScrollView>
       ) : null}
+      <Modal
+        visible={switchConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSwitchConfirmVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>Switch shopping store?</Text>
+            <Text style={styles.confirmMessage}>
+              Your cart has items from another pharmacy. Switching remaps matching
+              medicines to this store and may drop unavailable items. Keep browsing
+              to leave your cart unchanged.
+            </Text>
+            <Text style={styles.confirmStore}>
+              {store?.name || 'Selected pharmacy'}
+            </Text>
+            <Pressable
+              style={styles.confirmPrimary}
+              disabled={shopping}
+              onPress={() => void switchStore()}
+            >
+              <Text style={styles.confirmPrimaryText}>Shop here</Text>
+            </Pressable>
+            <Pressable
+              style={styles.confirmSecondary}
+              onPress={() => setSwitchConfirmVisible(false)}
+            >
+              <Text style={styles.confirmSecondaryText}>Keep browsing</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -579,7 +613,60 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
   },
-  errorText: {
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(16, 39, 35, 0.42)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  confirmTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  confirmMessage: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textSecondary,
+  },
+  confirmStore: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.accentDark,
+  },
+  confirmPrimary: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: '#159E96',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmPrimaryText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  confirmSecondary: {
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: '#F3FAF8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmSecondaryText: {
+    color: '#287A72',
+    fontWeight: '700',
+    fontSize: 14,
+  },  errorText: {
     color: colors.textSecondary,
     marginBottom: spacing.sm,
   },

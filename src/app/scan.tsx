@@ -1,10 +1,10 @@
+import { HeraAlert as Alert } from '@/context/HeraAlert';
 import { Haptics } from '@/lib/haptics';
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
+import { 
   ActivityIndicator,
-  Alert,
   Dimensions,
   Image,
   Linking,
@@ -13,8 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View,
-} from 'react-native';
+  View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Camera, useCameraDevice, useCodeScanner } from 'react-native-vision-camera';
@@ -433,7 +432,7 @@ export default function ScanScreen() {
         }
       }
     } catch (error: unknown) {
-      // Transport failure → honest offline path (never invent a match).
+      // Transport failure â†’ honest offline path (never invent a match).
       try {
         await applyOfflineBarcode(code);
       } catch {
@@ -477,10 +476,10 @@ export default function ScanScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.productName}>{item.name}</Text>
           <Text style={styles.productMeta}>
-            {[item.brand, item.genericName, item.strength, item.unitLabel].filter(Boolean).join(' · ')}
+            {[item.brand, item.genericName, item.strength, item.unitLabel].filter(Boolean).join(' Â· ')}
           </Text>
           <Text style={styles.productMeta}>
-            {item.inStock ? `In stock${item.stock != null ? ` · ${item.stock}` : ''}` : 'Out of stock'}
+            {item.inStock ? `In stock${item.stock != null ? ` Â· ${item.stock}` : ''}` : 'Out of stock'}
           </Text>
           <Text style={styles.productPrice}>{formatMoney(item.price)}</Text>
           {item.matchLabel ? <Text style={styles.matchHint}>{item.matchLabel}</Text> : null}
@@ -508,7 +507,7 @@ export default function ScanScreen() {
         setCaptureError('Camera is unavailable. Upload a photo from your gallery instead.');
         return;
       }
-      // Prefer torch off during capture when flash is handled separately — avoid dual flash conflicts.
+      // Prefer torch off during capture when flash is handled separately â€” avoid dual flash conflicts.
       const photo = await cameraRef.current.takePhoto({
         flash: flash ? 'on' : 'off',
         enableShutterSound: false,
@@ -595,7 +594,7 @@ export default function ScanScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* Live camera only while aiming — keep inactive during OCR to avoid Android camera crashes. */}
+      {/* Live camera only while aiming â€” keep inactive during OCR to avoid Android camera crashes. */}
       {phase === 'aim' && device ? (
         <Camera
           ref={cameraRef}
@@ -735,11 +734,11 @@ export default function ScanScreen() {
                                 Source:{' '}
                                 {String(
                                   (safety.monograph.monograph as { sourceName?: string }).sourceName ||
-                                    '—',
+                                    'â€”',
                                 )}
                                 {(safety.monograph.monograph as { lastVerifiedAt?: string | null })
                                   .lastVerifiedAt
-                                  ? ` · Verified ${String(
+                                  ? ` Â· Verified ${String(
                                       (safety.monograph.monograph as { lastVerifiedAt?: string | null })
                                         .lastVerifiedAt,
                                     )}`
@@ -794,6 +793,10 @@ export default function ScanScreen() {
                                     ? (scannedProduct as { medicineId?: string }).medicineId
                                     : undefined,
                                 productId: scannedProduct.id,
+      remainingQuantity: 30,
+      dailyUsage: 1,
+      quantityUnit: 'tablets',
+      lowStockThreshold: 3,
                               })
                                 .then(() => Alert.alert('Saved', 'Added to your medication list.'))
                                 .catch((err: unknown) =>
@@ -822,7 +825,7 @@ export default function ScanScreen() {
                     Possible matches (confirm before ordering)
                   </Text>
                   <Text style={styles.safetyNote}>
-                    These are candidate matches — not automatically confirmed.
+                    These are candidate matches â€” not automatically confirmed.
                   </Text>
                   {possibleMatches.slice(0, 5).map((item, index) => {
                     const product = toProduct(item.product as Parameters<typeof toProduct>[0], index);
@@ -882,7 +885,7 @@ export default function ScanScreen() {
                     </Text>
                   ) : null}
                   <PrimaryButton
-                    label={sending ? 'Sending…' : 'Send to pharmacist'}
+                    label={sending ? 'Sendingâ€¦' : 'Send to pharmacist'}
                     loading={sending}
                     disabled={!selectedStoreId || sending}
                     onPress={() => {
@@ -1141,7 +1144,7 @@ export default function ScanScreen() {
                   disabled={barcodeLookingUp}
                   style={styles.barcodeGoBtn}
                 >
-                  <Text style={styles.barcodeGo}>{barcodeLookingUp ? '…' : 'Lookup'}</Text>
+                  <Text style={styles.barcodeGo}>{barcodeLookingUp ? 'â€¦' : 'Lookup'}</Text>
                 </Pressable>
               </View>
             </Animated.View>

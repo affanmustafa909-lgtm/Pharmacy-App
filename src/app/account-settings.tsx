@@ -101,6 +101,9 @@ export default function AccountSettingsScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {info ? <Text style={styles.info}>{info}</Text> : null}
         <PrimaryButton label="Update password" loading={loading} disabled={loading} onPress={onSave} />
+        <Pressable onPress={() => router.push('/notification-settings')} style={{ marginTop: 16 }}>
+          <Text style={styles.link}>Notification settings</Text>
+        </Pressable>
         <Pressable onPress={() => router.back()} style={{ marginTop: 12 }}>
           <Text style={styles.link}>Back to profile</Text>
         </Pressable>

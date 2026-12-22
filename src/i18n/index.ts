@@ -36,7 +36,9 @@ export function t(path: string, fallback?: string): string {
 
 export function subscribeLanguage(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 function notify() {

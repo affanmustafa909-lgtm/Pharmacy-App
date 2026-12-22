@@ -14,10 +14,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
 
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, updateProfile } = useApp();
+  const { showToast } = useToast();
 
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -53,12 +55,12 @@ export default function EditProfileScreen() {
 
   const save = async () => {
     if (!name.trim() || !email.trim()) {
-      Alert.alert('Required fields', 'Name and email are required.');
+      showToast('Name and email are required.', 'warning');
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      showToast('Please enter a valid email address.', 'warning');
       return;
     }
 
@@ -73,14 +75,11 @@ export default function EditProfileScreen() {
         gender: gender.trim(),
         allergies: allergies.trim(),
       });
-      Alert.alert('Profile updated', 'Your profile information has been saved.');
+      showToast('Your profile information has been saved.', 'success');
       // Return after the update succeeds.
       require('@/navigation/router').router.back();
     } catch (error) {
-      Alert.alert(
-        'Update failed',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+      showToast(error instanceof Error ? error.message : 'Please try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -184,3 +183,4 @@ const styles = StyleSheet.create({
   },
   saveButton: { marginTop: 20 },
 });
+

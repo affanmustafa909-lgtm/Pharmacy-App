@@ -1,5 +1,7 @@
 import { router } from '@/navigation/router';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
+import type { RootStackParamList } from '@/navigation/types';
 import {
   ActivityIndicator,
   Pressable,
@@ -37,6 +39,12 @@ const INTERVAL_OPTIONS = [
 
 export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
+  const route = useRoute<RouteProp<RootStackParamList, 'Reminders'>>();
+  const familyMemberId = route.params?.familyMemberId;
+  const familyMemberName = route.params?.familyMemberName;
+  const isCaregiver = route.params?.isCaregiver === true;
+  const canManageReminders =
+    !isCaregiver || route.params?.canManageReminders === true;
   const [items, setItems] = useState<Reminder[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -51,8 +59,15 @@ export default function RemindersScreen() {
   const [prefsLoading, setPrefsLoading] = useState(true);
 
   const refresh = () => {
+    if (!canManageReminders) {
+      setItems([]);
+      setStatus('ready');
+      return;
+    }
+
     setStatus('loading');
-    void loadReminders()
+    setError('');
+    void loadReminders(familyMemberId)
       .then((next) => {
         setItems(next);
         setStatus('ready');
@@ -65,6 +80,12 @@ export default function RemindersScreen() {
 
   useEffect(() => {
     refresh();
+
+    if (isCaregiver) {
+      setPrefsLoading(false);
+      return;
+    }
+
     setPrefsLoading(true);
     void loadReminderPreferences()
       .then((prefs) => setReorderRemindersEnabled(prefs.reorderRemindersEnabled))
@@ -72,13 +93,31 @@ export default function RemindersScreen() {
       .finally(() => setPrefsLoading(false));
   }, []);
 
+  if (isCaregiver && !canManageReminders) {
+    return (
+      <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
+        <ScreenHeader
+          title={familyMemberName ? familyMemberName + ' reminders' : 'Reminders'}
+        />
+        <View style={styles.content}>
+          <Text style={styles.error}>
+            You do not have permission to view or manage this family member's reminders.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   const doseItems = items.filter((item) => (item.kind || 'dose') !== 'reorder');
   const reorderItems = items.filter((item) => item.kind === 'reorder');
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
-      <ScreenHeader title="Reminders" />
+      <ScreenHeader
+        title={familyMemberName ? familyMemberName + ' reminders' : 'Reminders'}
+      />
       <ScrollView contentContainerStyle={styles.content}>
+        {!isCaregiver ? (
         <View style={[styles.form, shadows.soft]}>
           <Text style={styles.formTitle}>Reorder reminder notifications</Text>
           <View style={styles.prefRow}>
@@ -105,6 +144,7 @@ export default function RemindersScreen() {
             />
           </View>
         </View>
+        ) : null}
 
         <View style={[styles.form, shadows.soft]}>
           <Text style={styles.formTitle}>Remind me to reorder</Text>
@@ -137,6 +177,7 @@ export default function RemindersScreen() {
                 medicine: reorderMedicine.trim(),
                 intervalDays,
                 dueAt: due.toISOString(),
+                familyMemberId,
               })
                 .then(() => {
                   setReorderMedicine('');
@@ -183,6 +224,7 @@ export default function RemindersScreen() {
                 medicine: medicine.trim(),
                 time: time.trim() || '8:00 AM',
                 frequency: frequency.trim() || 'Once daily',
+                familyMemberId,
               };
               const action = editingId
                 ? updateReminder(editingId, payload)

@@ -1,15 +1,15 @@
+import { HeraAlert as Alert } from '@/context/HeraAlert';
 import { router } from '@/navigation/router';
 import React, { useCallback, useState } from 'react';
-import {
-  Alert,
+import { 
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  View,
-} from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+  View } from 'react-native';
+import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import type { RootStackParamList } from '@/navigation/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -31,6 +31,12 @@ import { colors, radii, shadows, spacing } from '@/theme';
 
 export default function MedicineSafetyScreen() {
   const insets = useSafeAreaInsets();
+  const route = useRoute<RouteProp<RootStackParamList, 'MedicineSafety'>>();
+  const familyMemberId = route.params?.familyMemberId;
+  const familyMemberName = route.params?.familyMemberName;
+  const isCaregiver = route.params?.isCaregiver === true;
+  const canViewHealth = !isCaregiver || route.params?.canViewHealth === true;
+  const canManageMedications = !isCaregiver || route.params?.canManageMedications === true;
   const { isAuthenticated, signOut } = useApp();
   const [tab, setTab] = useState<'allergies' | 'medications' | 'check'>('allergies');
   const [allergies, setAllergies] = useState<CustomerAllergyItem[]>([]);
@@ -48,9 +54,17 @@ export default function MedicineSafetyScreen() {
 
   const refresh = useCallback(() => {
     if (!isAuthenticated) return;
+    if (!canViewHealth) {
+      setAllergies([]);
+      setLegacyFreeText('');
+      setMedications([]);
+      setCheckResult(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
-    Promise.all([loadCustomerAllergies(), loadCustomerMedications()])
+    Promise.all([loadCustomerAllergies(familyMemberId), loadCustomerMedications(familyMemberId)])
       .then(([allergyPayload, medPayload]) => {
         setAllergies(allergyPayload.items);
         setLegacyFreeText(allergyPayload.legacyFreeText || '');
@@ -60,7 +74,7 @@ export default function MedicineSafetyScreen() {
         setError(err instanceof Error ? err.message : 'Could not load safety profile');
       })
       .finally(() => setLoading(false));
-  }, [isAuthenticated]);
+  }, [isAuthenticated, canViewHealth, familyMemberId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -75,6 +89,18 @@ export default function MedicineSafetyScreen() {
         <View style={styles.content}>
           <Text style={styles.meta}>Sign in to manage allergies and medications.</Text>
           <PrimaryButton label="Sign in" onPress={() => void signOut()} />
+        </View>
+      </View>
+    );
+  }
+
+  if (isCaregiver && !canViewHealth) {
+    return (
+      <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <ScreenHeader title="Medicine safety" />
+        <View style={styles.content}>
+          <Text style={styles.section}>Access not available</Text>
+          <Text style={styles.meta}>You do not have permission to view this family member's health information.</Text>
         </View>
       </View>
     );
@@ -109,6 +135,11 @@ export default function MedicineSafetyScreen() {
     void createCustomerMedication({
       enteredName: medName.trim(),
       genericName: medGeneric.trim() || undefined,
+      remainingQuantity: 30,
+      dailyUsage: 1,
+      quantityUnit: 'tablets',
+      lowStockThreshold: 3,
+      familyMemberId,
     })
       .then(() => {
         setMedName('');
@@ -132,6 +163,7 @@ export default function MedicineSafetyScreen() {
       genericName: first.genericName || undefined,
       medicineId: first.medicineId || undefined,
       medicationIds: rest.map((item) => item.id),
+      familyMemberId,
     })
       .then((payload) => setCheckResult(payload))
       .catch((err: unknown) =>
@@ -141,7 +173,7 @@ export default function MedicineSafetyScreen() {
 
   return (
     <View style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-      <ScreenHeader title="Medicine safety" />
+      <ScreenHeader title={familyMemberName ? familyMemberName + "'s medicine safety" : 'Medicine safety'} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.disclaimer}>
           Safety checks use your saved allergies/medications and pharmacist-verified records only.
@@ -166,7 +198,7 @@ export default function MedicineSafetyScreen() {
           ))}
         </View>
 
-        {loading ? <Text style={styles.meta}>Loading…</Text> : null}
+        {loading ? <Text style={styles.meta}>LoadingÃ¢â‚¬Â¦</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {tab === 'allergies' ? (
@@ -180,11 +212,12 @@ export default function MedicineSafetyScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{item.enteredName}</Text>
                   <Text style={styles.meta}>
-                    {item.genericName || 'No generic listed'} · {item.matchStatus}
-                    {item.reaction ? ` · ${item.reaction}` : ''}
+                    {item.genericName || 'No generic listed'} Ã‚Â· {item.matchStatus}
+                    {item.reaction ? ` Ã‚Â· ${item.reaction}` : ''}
                   </Text>
                 </View>
-                <Pressable
+                {!isCaregiver ? (
+                  <Pressable
                   onPress={() => {
                     Alert.alert('Remove allergy', item.enteredName, [
                       { text: 'Cancel', style: 'cancel' },
@@ -205,11 +238,14 @@ export default function MedicineSafetyScreen() {
                   }}
                 >
                   <Text style={styles.link}>Remove</Text>
-                </Pressable>
+                  </Pressable>
+                ) : null}
               </View>
             ))}
             {!allergies.length ? <Text style={styles.meta}>No structured allergies yet.</Text> : null}
 
+            {!isCaregiver ? (
+              <>
             <Text style={[styles.section, { marginTop: 16 }]}>Add allergy</Text>
             <TextInput
               style={styles.input}
@@ -233,6 +269,8 @@ export default function MedicineSafetyScreen() {
               placeholderTextColor={colors.textMuted}
             />
             <PrimaryButton label="Save allergy" onPress={addAllergy} />
+              </>
+            ) : null}
           </View>
         ) : null}
 
@@ -247,12 +285,13 @@ export default function MedicineSafetyScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{item.enteredName}</Text>
                   <Text style={styles.meta}>
-                    {item.genericName || 'No generic listed'} · {item.matchStatus}
+                    {item.genericName || 'No generic listed'} Ã‚Â· {item.matchStatus}
                   </Text>
                 </View>
+                {canManageMedications ? (
                 <Pressable
                   onPress={() => {
-                    void deleteCustomerMedication(item.id)
+                    void deleteCustomerMedication(item.id, familyMemberId)
                       .then(refresh)
                       .catch((err: unknown) =>
                         Alert.alert(
@@ -264,10 +303,13 @@ export default function MedicineSafetyScreen() {
                 >
                   <Text style={styles.link}>Remove</Text>
                 </Pressable>
+                ) : null}
               </View>
             ))}
             {!medications.length ? <Text style={styles.meta}>No medications saved.</Text> : null}
 
+            {canManageMedications ? (
+              <>
             <Text style={[styles.section, { marginTop: 16 }]}>Add medication</Text>
             <TextInput
               style={styles.input}
@@ -284,6 +326,8 @@ export default function MedicineSafetyScreen() {
               placeholderTextColor={colors.textMuted}
             />
             <PrimaryButton label="Save medication" onPress={addMedication} />
+              </>
+            ) : null}
           </View>
         ) : null}
 
@@ -323,7 +367,7 @@ export default function MedicineSafetyScreen() {
                 <Text style={styles.meta}>{checkResult.interactions.message}</Text>
                 {checkResult.interactions.interactions.map((row, index) => (
                   <Text key={`${row.summary}-${index}`} style={styles.meta}>
-                    [{row.severity}] {row.summary} — {row.nextStep}
+                    [{row.severity}] {row.summary} Ã¢â‚¬â€ {row.nextStep}
                   </Text>
                 ))}
                 <Text style={[styles.meta, { marginTop: 10 }]}>{checkResult.disclaimer}</Text>

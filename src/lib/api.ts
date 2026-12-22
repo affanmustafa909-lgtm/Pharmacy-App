@@ -1,4 +1,4 @@
-﻿import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as Keychain from 'react-native-keychain';
 
@@ -193,17 +193,25 @@ async function request(path: string, init: RequestInit = {}, timeoutMs = 20000) 
   for (const base of bases) {
     try {
       const response = await fetchOnce(base, path, init, headers, timeoutMs);
-      API_BASE = base;
       if (!response.ok) {
         let message = `Request failed (${response.status})`;
         let code: string | undefined;
+        let parsedJson = false;
         try {
           const payload = (await response.json()) as { message?: string; code?: string };
+          parsedJson = true;
           if (payload.message) message = payload.message;
           code = payload.code;
         } catch {
           message = `Request failed (${response.status})`;
         }
+        // Production or a stale host can answer unmatched routes with an HTML 404.
+        // Try the next API candidate instead of surfacing "Request failed (404)".
+        if (response.status === 404 && !parsedJson && bases.indexOf(base) < bases.length - 1) {
+          lastError = new Error(message);
+          continue;
+        }
+        API_BASE = base;
         const error = new Error(message) as ApiError;
         error.status = response.status;
         error.code = code;
@@ -213,6 +221,7 @@ async function request(path: string, init: RequestInit = {}, timeoutMs = 20000) 
         }
         throw error;
       }
+      API_BASE = base;
       if (response.status === 204) return null;
       return response.json();
     } catch (error) {
@@ -424,9 +433,12 @@ export function getCustomerToken() {
 }
 
 /** Load a private authenticated image as a data URI for <Image source={{ uri }}>. */
-export async function loadAuthenticatedDataUri(path: string): Promise<string> {
+export async function loadAuthenticatedDataUri(path: string, familyMemberId?: string): Promise<string> {
   const headers = new Headers();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  const requestPath = familyMemberId
+    ? `${path}${path.includes('?') ? '&' : '?'}familyMemberId=${encodeURIComponent(familyMemberId)}`
+    : path;
   const candidates = apiCandidates();
   if (candidates.length === 0 || isReleaseApiUnconfigured()) {
     const error = new Error(RELEASE_API_CONFIG_HELP) as ApiError;
@@ -437,7 +449,7 @@ export async function loadAuthenticatedDataUri(path: string): Promise<string> {
   let lastError: unknown;
   for (const base of bases) {
     try {
-      const response = await fetchOnce(base, path, {}, headers, 20000);
+      const response = await fetchOnce(base, requestPath, {}, headers, 20000);
       API_BASE = base;
       if (!response.ok) {
         throw Object.assign(new Error(`Request failed (${response.status})`), {
@@ -655,8 +667,9 @@ export async function loadStore(
   return store;
 }
 
-export async function loadReminders(): Promise<Reminder[]> {
-  const payload = (await request('/reminders/mine')) as { reminders: Reminder[] };
+export async function loadReminders(familyMemberId?: string): Promise<Reminder[]> {
+  const suffix = familyMemberId ? `?familyMemberId=${encodeURIComponent(familyMemberId)}` : '';
+  const payload = (await request(`/reminders/mine${suffix}`)) as { reminders: Reminder[] };
   return payload.reminders;
 }
 
@@ -666,6 +679,7 @@ export async function createReminder(input: {
   frequency: string;
   productId?: string;
   orderNumber?: string;
+  familyMemberId?: string;
 }) {
   const payload = (await request('/reminders', {
     method: 'POST',
@@ -754,6 +768,7 @@ export async function createReorderReminder(input: {
   orderNumber?: string;
   intervalDays: number;
   dueAt: string;
+  familyMemberId?: string;
 }) {
   const payload = (await request('/reminders/reorder', {
     method: 'POST',
@@ -825,8 +840,53 @@ export async function markNotificationsRead(ids?: string[], all?: boolean) {
   });
 }
 
-export async function loadPrescriptions(): Promise<Prescription[]> {
-  const payload = (await request('/prescriptions/mine')) as { prescriptions: Prescription[] };
+export type NotificationPreferences = {
+  orders: boolean;
+  payments: boolean;
+  prescriptions: boolean;
+  cabinet: boolean;
+  reminders: boolean;
+  scannerAssistance: boolean;
+  scannerReports: boolean;
+  scannerReviews: boolean;
+  family: boolean;
+  subscriptions: boolean;
+  store: boolean;
+  account: boolean;
+};
+
+export async function loadNotificationPreferences() {
+  return request('/notifications/preferences') as Promise<{
+    preferredLanguage: string;
+    preferences: NotificationPreferences;
+    push: { customerFcmConfigured: boolean; note: string };
+  }>;
+}
+
+export async function saveNotificationPreferences(preferences: Partial<NotificationPreferences>) {
+  return request('/notifications/preferences', {
+    method: 'PATCH',
+    body: JSON.stringify({ preferences }),
+  }) as Promise<{ preferredLanguage: string; preferences: NotificationPreferences }>;
+}
+
+export async function registerPushToken(token: string, platform: 'android' | 'ios' = 'android') {
+  return request('/notifications/push-token', {
+    method: 'POST',
+    body: JSON.stringify({ token, platform }),
+  });
+}
+
+export async function removePushToken(token?: string) {
+  return request('/notifications/push-token', {
+    method: 'DELETE',
+    body: JSON.stringify(token ? { token } : {}),
+  });
+}
+
+export async function loadPrescriptions(familyMemberId?: string): Promise<Prescription[]> {
+  const suffix = familyMemberId ? `?familyMemberId=${encodeURIComponent(familyMemberId)}` : '';
+  const payload = (await request(`/prescriptions/mine${suffix}`)) as { prescriptions: Prescription[] };
   return payload.prescriptions;
 }
 
@@ -1746,6 +1806,13 @@ export type CustomerMedicationItem = {
   medicineId: string | null;
   productId: string | null;
   active: boolean;
+  remainingQuantity: number;
+  dailyUsage: number;
+  quantityUnit: string;
+  lowStockThreshold: number;
+  lastTakenAt: string | null;
+  daysRemaining: number;
+  lowStock: boolean;
   createdAt: string;
 };
 
@@ -1819,8 +1886,9 @@ export async function loadMyScannerAssistance() {
 
 /** Lookup medicine by barcode, QR payload, or SKU. */
 
-export async function loadCustomerAllergies() {
-  return request('/safety/allergies') as Promise<{
+export async function loadCustomerAllergies(familyMemberId?: string) {
+  const suffix = familyMemberId ? `?familyMemberId=${encodeURIComponent(familyMemberId)}` : '';
+  return request(`/safety/allergies${suffix}`) as Promise<{
     items: CustomerAllergyItem[];
     legacyFreeText: string;
   }>;
@@ -1857,8 +1925,9 @@ export async function deleteCustomerAllergy(id: string) {
   await request(`/safety/allergies/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export async function loadCustomerMedications() {
-  return request('/safety/medications') as Promise<{ items: CustomerMedicationItem[] }>;
+export async function loadCustomerMedications(familyMemberId?: string) {
+  const suffix = familyMemberId ? `?familyMemberId=${encodeURIComponent(familyMemberId)}` : '';
+  return request(`/safety/medications${suffix}`) as Promise<{ items: CustomerMedicationItem[] }>;
 }
 
 export async function createCustomerMedication(input: {
@@ -1866,6 +1935,11 @@ export async function createCustomerMedication(input: {
   genericName?: string;
   medicineId?: string;
   productId?: string;
+  remainingQuantity: number;
+  dailyUsage: number;
+  quantityUnit: string;
+  lowStockThreshold: number;
+  familyMemberId?: string;
 }) {
   return request('/safety/medications', {
     method: 'POST',
@@ -1873,18 +1947,24 @@ export async function createCustomerMedication(input: {
   }) as Promise<{ item: CustomerMedicationItem }>;
 }
 
-export async function deleteCustomerMedication(id: string) {
-  await request(`/safety/medications/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export async function takeCustomerMedication(id: string, quantity?: number) {
+  return request(`/safety/medications/${encodeURIComponent(id)}/take`, {
+    method: 'POST',
+    body: JSON.stringify(quantity === undefined ? {} : { quantity }),
+  }) as Promise<{ item: CustomerMedicationItem }>;
+}
+
+export async function deleteCustomerMedication(id: string, familyMemberId?: string) {
+  const suffix = familyMemberId ? `?familyMemberId=${encodeURIComponent(familyMemberId)}` : '';
+  await request(`/safety/medications/${encodeURIComponent(id)}${suffix}`, { method: 'DELETE' });
 }
 
 export async function checkMedicineSafety(input: {
-  medicineId?: string;
-  productId?: string;
+  name: string;
   genericName?: string;
-  activeIngredients?: string;
-  name?: string;
-  brand?: string;
+  medicineId?: string;
   medicationIds?: string[];
+  familyMemberId?: string;
 }) {
   return request('/safety/check', {
     method: 'POST',
@@ -1936,3 +2016,337 @@ export async function loadSystemCurrency() {
   }>;
 }
 
+
+
+export type FamilyProfile = {
+  id: string;
+  ownerId: string;
+  displayName: string;
+  relationship: string;
+  dateOfBirth: string | null;
+  gender: string;
+  isSelf: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    allergies: number;
+    medications: number;
+    reminders: number;
+    prescriptions: number;
+    orders: number;
+  };
+};
+
+export type FamilyCaregiverAccess = {
+  id: string;
+  ownerId: string;
+  caregiverUserId: string;
+  status: 'requested' | 'approved' | 'rejected' | 'revoked';
+  viewHealth: boolean;
+  manageMedications: boolean;
+  manageReminders: boolean;
+  viewPrescriptions: boolean;
+  requestedAt: string;
+  approvedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  caregiver?: { id: string; name: string; email: string };
+  owner?: { id: string; name: string; email: string };
+};
+
+export async function loadFamilyProfiles(): Promise<FamilyProfile[]> {
+  const payload = await request('/family') as { items: FamilyProfile[] };
+  return payload.items;
+}
+
+export async function createFamilyProfile(input: {
+  displayName: string;
+  relationship?: string;
+  dateOfBirth?: string | null;
+  gender?: string;
+}): Promise<FamilyProfile> {
+  const payload = await request('/family', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as { item: FamilyProfile };
+  return payload.item;
+}
+
+export async function updateFamilyProfile(id: string, input: {
+  displayName?: string;
+  relationship?: string;
+  dateOfBirth?: string | null;
+  gender?: string;
+}): Promise<FamilyProfile> {
+  const payload = await request(`/family/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }) as { item: FamilyProfile };
+  return payload.item;
+}
+
+export async function deactivateFamilyProfile(id: string): Promise<void> {
+  await request(`/family/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function loadFamilyCaregivers(): Promise<FamilyCaregiverAccess[]> {
+  const payload = await request('/family/caregivers') as { items: FamilyCaregiverAccess[] };
+  return payload.items;
+}
+
+export async function loadCaregiverAccess(): Promise<FamilyCaregiverAccess[]> {
+  const payload = await request('/family/caregiver-access') as { items: FamilyCaregiverAccess[] };
+  return payload.items;
+}
+
+export async function loadCaregiverFamilyProfiles(ownerId: string): Promise<{
+  items: FamilyProfile[];
+  access: {
+    viewHealth: boolean;
+    manageMedications: boolean;
+    manageReminders: boolean;
+    viewPrescriptions: boolean;
+  };
+}> {
+  return request(
+    `/family/caregiver-access/${encodeURIComponent(ownerId)}/members`,
+  ) as Promise<{
+    items: FamilyProfile[];
+    access: {
+      viewHealth: boolean;
+      manageMedications: boolean;
+      manageReminders: boolean;
+      viewPrescriptions: boolean;
+    };
+  }>;
+}
+export async function requestCaregiverAccess(ownerEmail: string): Promise<{
+  item: FamilyCaregiverAccess;
+  ownerName: string;
+}> {
+  return request('/family/caregivers/request', {
+    method: 'POST',
+    body: JSON.stringify({ ownerEmail }),
+  }) as Promise<{ item: FamilyCaregiverAccess; ownerName: string }>;
+}
+
+export async function updateCaregiverAccess(id: string, input: {
+  status: 'approved' | 'rejected' | 'revoked';
+  viewHealth?: boolean;
+  manageMedications?: boolean;
+  manageReminders?: boolean;
+  viewPrescriptions?: boolean;
+}): Promise<FamilyCaregiverAccess> {
+  const payload = await request(`/family/caregivers/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }) as { item: FamilyCaregiverAccess };
+  return payload.item;
+}
+
+export type SubscriptionFrequency = 'weekly' | 'monthly';
+export type SubscriptionStatus = 'active' | 'paused' | 'cancelled';
+export type RefillRequestStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'rejected'
+  | 'ordered'
+  | 'cancelled';
+
+export type SubscriptionItem = {
+  id?: string;
+  productId: string;
+  quantity: number;
+  name: string;
+  price: number;
+  storeId: string;
+  storeName: string;
+  rxRequired: boolean;
+  stock?: number;
+  imageUrl?: string;
+};
+
+export type MedicineSubscription = {
+  id: string;
+  name: string;
+  frequency: SubscriptionFrequency;
+  status: SubscriptionStatus;
+  addressId: string | null;
+  address: { id: string; label: string; line: string } | null;
+  nextRefillAt: string;
+  lastRefillAt: string | null;
+  pausedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  pendingRefill: { id: string; status: string; dueAt: string } | null;
+  items: SubscriptionItem[];
+};
+
+export type SubscriptionRefill = {
+  id: string;
+  subscriptionId: string;
+  subscriptionName: string;
+  frequency: SubscriptionFrequency | null;
+  status: RefillRequestStatus;
+  dueAt: string;
+  addressId: string | null;
+  items: Array<{
+    productId: string;
+    quantity: number;
+    name?: string;
+    price?: number;
+    storeId?: string;
+    storeName?: string;
+    rxRequired?: boolean;
+    inStock?: boolean;
+  }>;
+  approvedAt: string | null;
+  rejectedAt: string | null;
+  orderedAt: string | null;
+  orderNumber: string;
+  checkoutGroupId: string;
+  createdAt: string;
+  requiresApproval: boolean;
+  paymentRequired: boolean;
+};
+
+export async function loadSubscriptionMedicines(query?: string): Promise<Product[]> {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set('q', query.trim());
+  const suffix = params.toString() ? `?${params}` : '';
+  const payload = (await request(`/subscriptions/medicines${suffix}`)) as {
+    medicines: Array<{
+      id: string;
+      name: string;
+      brand?: string;
+      price: number;
+      storeId: string;
+      storeName: string;
+      rxRequired?: boolean;
+      stock: number;
+      imageUrl?: string;
+      unitLabel?: string;
+    }>;
+  };
+  return payload.medicines.map((row) => ({
+    id: row.id,
+    name: row.name,
+    brand: row.brand || '',
+    price: row.price,
+    unitLabel: row.unitLabel || '',
+    packSize: '',
+    description: '',
+    longDescription: '',
+    category: '',
+    inStock: row.stock > 0,
+    cardTone: 'mint',
+    bottleTone: '#5EC8C0',
+    storeId: row.storeId,
+    storeName: row.storeName,
+    rxRequired: row.rxRequired,
+    stock: row.stock,
+  }));
+}
+
+export async function loadSubscriptions(): Promise<MedicineSubscription[]> {
+  const payload = (await request('/subscriptions')) as { subscriptions: MedicineSubscription[] };
+  return payload.subscriptions;
+}
+
+export async function loadSubscription(id: string): Promise<MedicineSubscription> {
+  return request(`/subscriptions/${encodeURIComponent(id)}`) as Promise<MedicineSubscription>;
+}
+
+export async function createSubscription(input: {
+  name?: string;
+  frequency: SubscriptionFrequency;
+  addressId: string;
+  nextRefillAt?: string;
+  items: { productId: string; quantity: number }[];
+}): Promise<MedicineSubscription> {
+  return request('/subscriptions', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<MedicineSubscription>;
+}
+
+export async function updateSubscription(
+  id: string,
+  input: {
+    name?: string;
+    frequency?: SubscriptionFrequency;
+    addressId?: string;
+    nextRefillAt?: string;
+    items?: { productId: string; quantity: number }[];
+  },
+): Promise<MedicineSubscription> {
+  return request(`/subscriptions/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }) as Promise<MedicineSubscription>;
+}
+
+export async function pauseSubscription(id: string): Promise<MedicineSubscription> {
+  return request(`/subscriptions/${encodeURIComponent(id)}/pause`, { method: 'POST' }) as Promise<MedicineSubscription>;
+}
+
+export async function resumeSubscription(id: string): Promise<MedicineSubscription> {
+  return request(`/subscriptions/${encodeURIComponent(id)}/resume`, { method: 'POST' }) as Promise<MedicineSubscription>;
+}
+
+export async function cancelSubscription(id: string): Promise<MedicineSubscription> {
+  return request(`/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'POST' }) as Promise<MedicineSubscription>;
+}
+
+export async function loadSubscriptionRefills(id: string): Promise<SubscriptionRefill[]> {
+  const payload = (await request(`/subscriptions/${encodeURIComponent(id)}/refills`)) as {
+    refills: SubscriptionRefill[];
+  };
+  return payload.refills;
+}
+
+export async function loadPendingRefills(): Promise<SubscriptionRefill[]> {
+  const payload = (await request('/subscriptions/refills/pending')) as { refills: SubscriptionRefill[] };
+  return payload.refills;
+}
+
+export async function approveSubscriptionRefill(id: string): Promise<{
+  refill: SubscriptionRefill;
+  checkout: {
+    refillId: string;
+    addressId: string | null;
+    items: { productId: string; quantity: number }[];
+    autoPay: boolean;
+  };
+}> {
+  return request(`/subscriptions/refills/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+  }) as Promise<{
+    refill: SubscriptionRefill;
+    checkout: {
+      refillId: string;
+      addressId: string | null;
+      items: { productId: string; quantity: number }[];
+      autoPay: boolean;
+    };
+  }>;
+}
+
+export async function rejectSubscriptionRefill(id: string): Promise<SubscriptionRefill> {
+  return request(`/subscriptions/refills/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+  }) as Promise<SubscriptionRefill>;
+}
+
+export async function completeSubscriptionRefill(
+  id: string,
+  input?: { orderNumber?: string; checkoutGroupId?: string },
+): Promise<SubscriptionRefill> {
+  return request(`/subscriptions/refills/${encodeURIComponent(id)}/complete`, {
+    method: 'POST',
+    body: JSON.stringify(input ?? {}),
+  }) as Promise<SubscriptionRefill>;
+}

@@ -1,15 +1,14 @@
+import { HeraAlert as Alert } from '@/context/HeraAlert';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import React, { useCallback, useState } from 'react';
-import {
+import { 
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
   Text,
-  View,
-} from 'react-native';
+  View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -237,7 +236,7 @@ export default function ScanHistoryScreen() {
                     </View>
                   </View>
                   <Text style={styles.meta}>
-                    {item.method.toUpperCase()} · {new Date(item.createdAt).toLocaleString()}
+                    {item.method.toUpperCase()} Â· {new Date(item.createdAt).toLocaleString()}
                   </Text>
                   {item.matchLabel ? (
                     <Text style={styles.meta} numberOfLines={2}>
