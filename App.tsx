@@ -1,4 +1,5 @@
-﻿import { HeraAlertHost } from '@/context/HeraAlert';
+import AppAlert from '@/components/AppAlert';
+import { HeraAlertHost } from '@/context/HeraAlert';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -319,6 +320,7 @@ export default function App() {
           </View>
             </AppProvider>
           <HeraAlertHost />
+          <AppAlert />
           </ToastProvider>
         </SafeAreaProvider>
     </GestureHandlerRootView>

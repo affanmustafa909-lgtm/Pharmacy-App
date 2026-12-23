@@ -1,3 +1,4 @@
+import ProfileDetails from '@/components/ProfileDetails';
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
@@ -265,6 +266,7 @@ export default function FamilyScreen() {
                 <Text style={styles.counts}>
                   {item._count?.allergies ?? 0} allergies · {item._count?.medications ?? 0} medicines
                 </Text>
+                <ProfileDetails item={item} onSaved={refresh} />
               </View>
               {!item.isSelf ? (
                 <View style={styles.actions}>

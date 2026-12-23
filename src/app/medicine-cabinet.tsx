@@ -1,3 +1,4 @@
+import MedicationDetails from '@/components/MedicationDetails';
 import { HeraAlert as Alert } from '@/context/HeraAlert';
 import React, { useCallback, useEffect, useState } from 'react';
 import { 
@@ -208,6 +209,7 @@ export default function MedicineCabinetScreen() {
                   </View>
                 </View>
                 {item.lowStock && <Text style={styles.warning}>Refill may be needed soon.</Text>}
+                <MedicationDetails item={item} onSaved={refresh} />
                 <View style={styles.actions}>
                   <Pressable disabled={busyId === item.id} onPress={() => void markTaken(item)} style={[styles.takeButton, busyId === item.id && styles.disabled]}>
                     <Text style={styles.takeText}>{busyId === item.id ? 'Updating...' : 'âœ“ Mark as taken'}</Text>

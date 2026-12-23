@@ -2350,3 +2350,7 @@ export async function completeSubscriptionRefill(
     body: JSON.stringify(input ?? {}),
   }) as Promise<SubscriptionRefill>;
 }
+
+export async function updateCustomerMedication(id: string, input: Record<string, string | null>) {
+  return request(`/safety/medications/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) });
+}
