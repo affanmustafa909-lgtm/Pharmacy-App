@@ -6,6 +6,7 @@ import { AuthShell } from '@/components/AuthShell';
 import { AuthTextField } from '@/components/AuthTextField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useApp } from '@/context/AppContext';
+import { CUSTOMER_PASSWORD_MIN_LENGTH, validateCustomerPassword } from '@/lib/passwordValidation';
 import { colors, spacing } from '@/theme';
 
 function isValidEmail(value: string) {
@@ -49,6 +50,15 @@ export default function SignUpScreen() {
       password,
       phone: phone.trim() || undefined,
     })
+      .then((result) => {
+        if (result.status === 'verify') {
+          router.push(
+            `/verify-email?email=${encodeURIComponent(result.email)}`,
+          );
+        } else {
+          router.replace('/');
+        }
+      })
       .catch((error: unknown) => {
         setFormError(error instanceof Error ? error.message : 'Could not create account');
       })

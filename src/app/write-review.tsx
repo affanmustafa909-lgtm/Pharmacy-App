@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { StarRating } from '@/components/StarRating';
-import { submitOrderReview } from '@/lib/api';
+import { submitOrderReview, submitRiderReview } from '@/lib/api';
 import { colors, radii, shadows, spacing } from '@/theme';
 
 const COMMENT_MAX = 1000;
@@ -27,6 +27,8 @@ export default function WriteReviewScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'WriteReview'>>();
   const orderNumber = route.params?.orderNumber ?? '';
   const storeName = route.params?.storeName?.trim() || 'Pharmacy';
+  const target = route.params?.target || 'store';
+  const riderName = route.params?.riderName?.trim() || 'Rider';
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -51,22 +53,48 @@ export default function WriteReviewScreen() {
     }
     setError('');
     setSubmitting(true);
-    void submitOrderReview(orderNumber, { rating, comment: trimmed })
+    void (target === 'rider'
+      ? submitRiderReview(orderNumber, { rating, comment: trimmed })
+      : submitOrderReview(orderNumber, { rating, comment: trimmed }))
       .then((result) => {
-        setSuccess(
-          `Thanks! Your ${result.review.rating}-star review was saved. ${result.review.storeName} is now rated ${result.storeRating}.`,
-        );
+        if (target === 'rider') {
+          setSuccess(`Thanks! Your ${rating}-star rider review was saved.`);
+        } else {
+          const storeResult = result as Awaited<ReturnType<typeof submitOrderReview>>;
+          setSuccess(`Thanks! Your ${storeResult.review.rating}-star review was saved. ${storeResult.review.storeName} is now rated ${storeResult.storeRating}.`);
+        }
         setTimeout(() => {
           router.replace('/orders');
         }, 1200);
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Could not submit review');
+        const apiErr = err as { message?: string; code?: string };
+        if (apiErr?.code === 'REVIEW_EXISTS') {
+          setError('You already reviewed this order.');
+        } else if (apiErr?.code === 'ORDER_NOT_COMPLETED') {
+          setError('You can review only after the order is delivered or collected.');
+        } else {
+          setError(apiErr?.message || (err instanceof Error ? err.message : 'Could not submit review'));
+        }
       })
       .finally(() => {
         setSubmitting(false);
       });
   };
+
+  if (!orderNumber) {
+    return (
+      <View style={[styles.screen, { paddingBottom: insets.bottom + 16 }]}>
+        <ScreenHeader title="Write review" />
+        <View style={styles.content}>
+          <Text style={styles.error}>Open an order from My orders to leave a review.</Text>
+          <Pressable style={styles.submit} onPress={() => router.replace('/orders')}>
+            <Text style={styles.submitText}>Back to orders</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + 16 }]}>
@@ -77,9 +105,9 @@ export default function WriteReviewScreen() {
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, shadows.soft]}>
-            <Text style={styles.kicker}>{orderNumber || 'Order'}</Text>
-            <Text style={styles.title}>{storeName}</Text>
-            <Text style={styles.meta}>How was your pharmacy experience?</Text>
+            <Text style={styles.kicker}>{orderNumber}</Text>
+            <Text style={styles.title}>{target === 'rider' ? riderName : storeName}</Text>
+            <Text style={styles.meta}>How was your {target === 'rider' ? 'delivery rider' : 'pharmacy'} experience?</Text>
 
             <Text style={styles.label}>Rating</Text>
             <StarRating value={rating} onChange={setRating} interactive size={34} />

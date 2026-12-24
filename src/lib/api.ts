@@ -304,7 +304,16 @@ export async function loginCustomer(input: AuthCredentials): Promise<AuthSession
   }
 }
 
-export async function registerCustomer(input: RegisterCustomerInput): Promise<AuthSession> {
+export type RegisterCustomerResult =
+  | { kind: 'session'; session: AuthSession }
+  | {
+      kind: 'verify';
+      email: string;
+      message: string;
+      expiresInMinutes: number;
+    };
+
+export async function registerCustomer(input: RegisterCustomerInput): Promise<RegisterCustomerResult> {
   const previous = token;
   token = '';
   try {
@@ -326,6 +335,50 @@ export async function registerCustomer(input: RegisterCustomerInput): Promise<Au
         postalCode: input.postalCode?.trim() || undefined,
       }),
     })) as {
+      needsEmailVerification?: boolean;
+      email?: string;
+      message?: string;
+      expiresInMinutes?: number;
+      token?: string;
+      user?: {
+        id: string;
+        name: string;
+        email: string;
+        phone?: string | null;
+        city?: string | null;
+        role?: string;
+      };
+    };
+    if (payload.needsEmailVerification) {
+      return {
+        kind: 'verify',
+        email: payload.email || input.email.trim().toLowerCase(),
+        message: payload.message || 'Check your email for a verification code.',
+        expiresInMinutes: payload.expiresInMinutes ?? 15,
+      };
+    }
+    const session = toAuthSession(payload as { token: string; user: NonNullable<typeof payload.user> });
+    return { kind: 'session', session };
+  } catch (error) {
+    token = previous;
+    throw error;
+  }
+}
+
+export async function verifyCustomerEmail(input: {
+  email: string;
+  code: string;
+}): Promise<AuthSession> {
+  const previous = token;
+  token = '';
+  try {
+    const payload = (await request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        code: input.code.trim(),
+      }),
+    })) as {
       token: string;
       user: {
         id: string;
@@ -336,12 +389,21 @@ export async function registerCustomer(input: RegisterCustomerInput): Promise<Au
         role?: string;
       };
     };
-    const session = toAuthSession(payload);
-    return session;
+    return toAuthSession(payload);
   } catch (error) {
     token = previous;
     throw error;
   }
+}
+
+export async function resendVerificationEmail(email: string): Promise<{
+  message: string;
+  expiresInMinutes?: number;
+}> {
+  return (await request('/auth/resend-verification', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  })) as { message: string; expiresInMinutes?: number };
 }
 
 export async function persistCustomerSession(sessionToken: string): Promise<void> {
@@ -752,6 +814,7 @@ export async function loadMyOrders() {
       total: number;
       status: string;
       storeName: string;
+      riderName?: string | null;
       deliveryType: string;
       paymentLabel: string;
       createdAt: string;
@@ -781,6 +844,27 @@ export async function submitOrderReview(
     body: JSON.stringify(input),
   })) as { review: StoreReview; storeRating: number };
   return payload;
+}
+
+export async function submitRiderReview(orderNumber: string, input: { rating: number; comment?: string }) {
+  return request(`/reviews/rider/orders/${encodeURIComponent(orderNumber)}`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }) as Promise<{ review: { rating: number; id: string } }>;
+}
+
+export async function loadMyRiderReviews() {
+  const payload = (await request('/reviews/rider/mine')) as { reviews: Array<{
+    id: string;
+    riderId: string;
+    riderName: string;
+    orderNumber: string;
+    rating: number;
+    comment: string;
+    status: string;
+    createdAt: string;
+  }> };
+  return payload.reviews;
 }
 
 export async function loadMyReviews(): Promise<StoreReview[]> {
@@ -1620,6 +1704,15 @@ export async function placeCustomerOrder(input: {
 }
 
 export type OrderTrackingPayload = {
+  marketplace?: {
+    checkoutGroupId: string;
+    combinedTotal: number;
+    progress?: { status: string; total: number; delivered: number; cancelled: number; needsAttention: number };
+    subOrders: Array<{
+      orderNumber: string; storeId: string; storeName: string;
+      status: string; paymentStatus: string; total: number;
+    }>;
+  } | null;
   orderNumber: string;
   status: string;
   deliveryType: string;
@@ -1631,11 +1724,6 @@ export type OrderTrackingPayload = {
   assignmentStatus?: 'assigned' | 'unassigned';
   activities?: Array<{ id: string; label: string; detail: string; at: string }>;
   rider: {
-    id: string;
-    name: string;
-    phone: string;
-    vehicle: string;
-    profilePhoto?: string | null;
     latitude: number | null;
     longitude: number | null;
     recordedAt: string | null;

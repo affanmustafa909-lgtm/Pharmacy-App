@@ -32,7 +32,6 @@ export default function PharmacistChatScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const [online, setOnline] = useState(false);
   const [store, setStore] = useState<PharmacistThreadStore | null>(null);
 
   const mergeMessages = useCallback((incoming: PharmacistChatMessage[]) => {
@@ -55,7 +54,6 @@ export default function PharmacistChatScreen() {
     try {
       const payload = await loadPharmacistThread(storeId);
       setMessages(payload.messages);
-      setOnline(payload.thread.online);
       setStore(payload.thread.store ?? null);
       latestCreatedAt.current = payload.messages[payload.messages.length - 1]?.createdAt;
       setStatus('ready');
@@ -109,19 +107,13 @@ export default function PharmacistChatScreen() {
     >
       <ScreenHeader title={title} />
       <View style={styles.statusRow}>
-        <Ionicons
-          name={online ? 'ellipse' : 'ellipse-outline'}
-          size={10}
-          color={online ? colors.success : colors.textMuted}
-        />
+        <Ionicons name="ellipse-outline" size={10} color={colors.textMuted} />
         <Text style={styles.statusText}>
           {store
-            ? online
-              ? `${store.name} messaging is available`
-              : `${store.name} may reply during store hours`
-            : online
-              ? 'Pharmacy messaging is available'
-              : 'Pharmacy may reply during store hours'}
+            ? `${store.name} may reply during store hours (not a live presence indicator)`
+            : storeId
+              ? 'Pharmacy may reply during store hours (not a live presence indicator)'
+              : 'Choose a pharmacy from Browse to chat with that store, or send a general consult message'}
         </Text>
         <Pressable onPress={() => void refresh()} hitSlop={8}>
           <Text style={styles.refresh}>Refresh</Text>

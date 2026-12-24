@@ -4,8 +4,6 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Image,
-  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,20 +18,12 @@ import { OrderTimeline } from '@/components/OrderTimeline';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
-import { API_BASE, loadOrderTracking, type OrderTrackingPayload } from '@/lib/api';
+import { loadOrderTracking, type OrderTrackingPayload } from '@/lib/api';
 import { formatLocationAge, hasPharmacyMapCoords } from '@/lib/customerCleanup';
 import { buildTrackingSteps } from '@/lib/trackSteps';
 import { colors, radii, spacing, typography } from '@/theme';
 
 const POLL_MS = 8000;
-
-function resolvePhotoUri(path: string | null | undefined) {
-  if (!path) return null;
-  if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
-  const base = API_BASE.replace(/\/+$/, '');
-  if (!base) return null;
-  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
-}
 
 function buildMapHtml(tracking: OrderTrackingPayload) {
   const storeHasCoords = hasPharmacyMapCoords(tracking.store);
@@ -50,12 +40,26 @@ function buildMapHtml(tracking: OrderTrackingPayload) {
   const riderLat = freshness === 'fresh' ? tracking.rider?.latitude : null;
   const riderLng = freshness === 'fresh' ? tracking.rider?.longitude : null;
   const hasRider = riderLat != null && riderLng != null;
-  if (!storeHasCoords && !hasRider) {
+  // Real destination GPS from backend only — never invent defaults.
+  const destLat =
+    tracking.destination?.available === true &&
+    typeof tracking.destination.latitude === 'number' &&
+    typeof tracking.destination.longitude === 'number'
+      ? tracking.destination.latitude
+      : null;
+  const destLng =
+    tracking.destination?.available === true &&
+    typeof tracking.destination.latitude === 'number' &&
+    typeof tracking.destination.longitude === 'number'
+      ? tracking.destination.longitude
+      : null;
+  const hasDestination = destLat != null && destLng != null;
+  if (!storeHasCoords && !hasRider && !hasDestination) {
     return '';
   }
-  const centerLat = hasRider ? riderLat : storeLat;
-  const centerLng = hasRider ? riderLng : storeLng;
-  const dest = tracking.addressLine?.trim();
+  const centerLat = hasRider ? riderLat : hasDestination ? destLat : storeLat;
+  const centerLng = hasRider ? riderLng : hasDestination ? destLng : storeLng;
+  const destLabel = tracking.addressLine?.trim() || 'Delivery destination';
   return `<!DOCTYPE html>
 <html><head>
 <meta charset="utf-8"/>
@@ -80,17 +84,16 @@ function buildMapHtml(tracking: OrderTrackingPayload) {
   ${
     hasRider
       ? `var rider=[${riderLat},${riderLng}];
-  L.circleMarker(rider,{radius:9,color:'#0F766E',fillColor:'#14B8A6',fillOpacity:1,weight:2}).addTo(map).bindPopup(${JSON.stringify(tracking.rider?.name || 'Rider')});
+  L.circleMarker(rider,{radius:9,color:'#0F766E',fillColor:'#14B8A6',fillOpacity:1,weight:2}).addTo(map).bindPopup(${JSON.stringify('Rider')});
   bounds.push(rider);`
       : ''
   }
   ${
-    dest
-      ? `var destNote=${JSON.stringify(`Delivery: ${dest}`)};`
-      : 'var destNote="";'
-  }
-  if (destNote && bounds.length) {
-    L.popup().setLatLng(bounds[bounds.length-1]).setContent(destNote);
+    hasDestination
+      ? `var dest=[${destLat},${destLng}];
+  L.circleMarker(dest,{radius:8,color:'#9A3412',fillColor:'#EA580C',fillOpacity:1,weight:2}).addTo(map).bindPopup(${JSON.stringify(destLabel)});
+  bounds.push(dest);`
+      : ''
   }
   if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.35));
   else if (bounds.length === 1) map.setView(bounds[0], 14);
@@ -146,10 +149,6 @@ export default function TrackOrderScreen() {
     [tracking],
   );
   const activeIndex = Math.max(0, steps.findIndex((step) => !step.completed));
-  const riderName = tracking?.rider?.name?.trim() || null;
-  const riderPhone = tracking?.rider?.phone?.trim() || null;
-  const riderVehicle = tracking?.rider?.vehicle?.trim() || null;
-  const riderPhoto = resolvePhotoUri(tracking?.rider?.profilePhoto);
   const freshness =
     tracking?.rider?.freshness ||
     (tracking?.rider
@@ -180,21 +179,13 @@ export default function TrackOrderScreen() {
     freshness === 'fresh' &&
     tracking?.rider?.latitude != null &&
     tracking?.rider?.longitude != null;
+  const hasDestinationCoords =
+    tracking?.destination?.available === true &&
+    typeof tracking.destination.latitude === 'number' &&
+    typeof tracking.destination.longitude === 'number';
   const mapHtml = tracking ? buildMapHtml(tracking) : '';
   const canShowMap = Boolean(mapHtml);
   const riderAssigned = Boolean(tracking?.rider);
-
-  const onCall = () => {
-    if (!riderAssigned) {
-      Alert.alert('No rider yet', 'A rider has not been assigned to this order.');
-      return;
-    }
-    if (!riderPhone) {
-      Alert.alert('No phone', 'Rider phone number is not available yet.');
-      return;
-    }
-    void Linking.openURL(`tel:${riderPhone}`);
-  };
 
   const onChat = () => {
     if (!orderNumber) return;
@@ -213,7 +204,7 @@ export default function TrackOrderScreen() {
           <GlassCard padded={false} intensity="strong" style={styles.mapCard}>
           {tracking && canShowMap ? (
             <WebView
-              key={`map-${tracking.rider?.latitude ?? 'x'}-${tracking.rider?.longitude ?? 'y'}-${tracking.rider?.recordedAt ?? '0'}-${storeHasCoords}`}
+              key={`map-${tracking.rider?.latitude ?? 'x'}-${tracking.rider?.longitude ?? 'y'}-${tracking.rider?.recordedAt ?? '0'}-${storeHasCoords}-${hasDestinationCoords ? `${tracking.destination?.latitude},${tracking.destination?.longitude}` : 'nodest'}`}
               originWhitelist={['*']}
               source={{ html: mapHtml }}
               style={styles.map}
@@ -226,7 +217,7 @@ export default function TrackOrderScreen() {
                 {loading
                   ? 'Loading map…'
                   : error ||
-                    (!storeHasCoords && !hasLiveRiderCoords
+                    (!storeHasCoords && !hasLiveRiderCoords && !hasDestinationCoords
                       ? freshness === 'stale'
                         ? 'Rider location is stale, so it is not shown as live on the map.'
                         : 'Pharmacy map location unavailable. Rider GPS will appear here when fresh.'
@@ -260,24 +251,12 @@ export default function TrackOrderScreen() {
 
           <View style={styles.riderBar}>
             <View style={styles.avatar}>
-              {riderPhoto ? (
-                <Image source={{ uri: riderPhoto }} style={styles.avatarImage} />
-              ) : (
-                <Text style={styles.avatarText}>
-                  {(riderName?.[0] || '?').toUpperCase()}
-                </Text>
-              )}
+              <Text style={styles.avatarText}>R</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.riderName}>
-                {riderName ? `${riderName} · Hera Rider` : 'Rider not assigned yet'}
+                {riderAssigned ? 'Hera Rider assigned' : 'Rider not assigned yet'}
               </Text>
-              {riderVehicle && riderAssigned ? (
-                <Text style={styles.riderMeta}>Vehicle · {riderVehicle}</Text>
-              ) : null}
-              {riderPhone && riderAssigned ? (
-                <Text style={styles.riderMeta}>{riderPhone}</Text>
-              ) : null}
               <Text style={styles.riderEta}>{etaLabel}</Text>
               {riderAssigned ? (
                 <Text style={styles.stale}>
@@ -299,13 +278,6 @@ export default function TrackOrderScreen() {
           </View>
           <View style={styles.actionRow}>
             <PrimaryButton
-              label="Call rider"
-              variant="outline"
-              onPress={onCall}
-              disabled={!riderAssigned || !riderPhone}
-              style={{ flex: 1 }}
-            />
-            <PrimaryButton
               label="Message rider"
               variant="outline"
               onPress={onChat}
@@ -317,6 +289,60 @@ export default function TrackOrderScreen() {
         </Animated.View>
 
         {error && tracking ? <Text style={styles.error}>{error}</Text> : null}
+
+        {tracking?.marketplace && tracking.marketplace.subOrders.length > 1 ? (
+          <GlassCard intensity="soft" style={styles.progressCard}>
+            <Text style={styles.progressTitle}>Marketplace order</Text>
+            {tracking.marketplace.progress ? (
+              <Text style={styles.progressLine}>
+                {tracking.marketplace.progress.delivered} of {tracking.marketplace.progress.total} parcels delivered
+                {' · '}{tracking.marketplace.progress.status.replace(/_/g, ' ')}
+              </Text>
+            ) : null}
+            {tracking.marketplace.subOrders.map((sub) => (
+              <Text key={sub.orderNumber} style={styles.progressLine}
+                onPress={() => {
+                  if (sub.orderNumber !== orderNumber) router.push(`/track-order?orderNumber=${encodeURIComponent(sub.orderNumber)}`);
+                }}>
+                {sub.storeName} · {sub.orderNumber} · {sub.status.replace(/_/g, ' ')}
+              </Text>
+            ))}
+          </GlassCard>
+        ) : null}
+
+        {tracking ? (
+          <GlassCard intensity="soft" style={styles.progressCard}>
+            <Text style={styles.progressTitle}>
+              {tracking.marketplace && tracking.marketplace.subOrders.length > 1 ? 'Pharmacy order progress' : 'Live progress'}
+            </Text>
+            <Text style={styles.progressLine}>
+              Status: {tracking.status.replace(/_/g, ' ')}
+              {tracking.assignmentStatus === 'unassigned'
+                ? ' · Rider not assigned yet'
+                : ''}
+            </Text>
+            <Text style={styles.progressLine}>
+              Pickup: {tracking.store?.name || 'Pharmacy'}
+              {storeHasCoords ? ' · map pin shown' : ' · pharmacy coordinates unavailable'}
+            </Text>
+            <Text style={styles.progressLine}>
+              Delivery: {tracking.addressLine || 'Address on file'}
+              {hasDestinationCoords
+                ? ' · destination pin shown'
+                : ' · destination coordinates unavailable (address shown as text only)'}
+            </Text>
+            <Text style={styles.progressLine}>
+              GPS:{' '}
+              {!tracking.rider
+                ? 'Waiting for assignment'
+                : freshness === 'fresh'
+                  ? `Live${ageLabel ? ` · updated ${ageLabel}` : ''}`
+                  : freshness === 'stale'
+                    ? `Stale${ageLabel ? ` · last update ${ageLabel}` : ''} — not shown as live`
+                    : 'Unavailable'}
+            </Text>
+          </GlassCard>
+        ) : null}
 
         <Text style={styles.sectionTitle}>Delivery status</Text>
         <Animated.View entering={FadeInDown.delay(80).duration(320)}>
@@ -340,6 +366,12 @@ const styles = StyleSheet.create({
   timelineCard: {
     paddingVertical: spacing.md,
   },
+  progressCard: {
+    padding: spacing.lg,
+    gap: 6,
+  },
+  progressTitle: { ...typography.subtitle, fontWeight: '700' },
+  progressLine: { ...typography.caption, color: colors.textSecondary, lineHeight: 18 },
   map: { height: 280, backgroundColor: '#E8E2D6' },
   mapPlaceholder: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   placeholderText: { ...typography.body, color: colors.textMuted, textAlign: 'center' },

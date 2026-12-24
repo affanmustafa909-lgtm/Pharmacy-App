@@ -36,6 +36,7 @@ import MedicineSafetyScreen from '@/app/medicine-safety';
 import SearchScreen from '@/app/search';
 import SignInScreen from '@/app/sign-in';
 import SignUpScreen from '@/app/sign-up';
+import VerifyEmailScreen from '@/app/verify-email';
 import TrackOrderScreen from '@/app/track-order';
 import WriteReviewScreen from '@/app/write-review';
 import WriteProductReviewScreen from '@/app/write-product-review';
@@ -93,6 +94,11 @@ function AuthNavigator() {
       <AuthStack.Screen
         name="ForgotPassword"
         component={ForgotPasswordScreen}
+        options={{ animation: 'slide_from_right', animationDuration: 320 }}
+      />
+      <AuthStack.Screen
+        name="VerifyEmail"
+        component={VerifyEmailScreen}
         options={{ animation: 'slide_from_right', animationDuration: 320 }}
       />
     </AuthStack.Navigator>

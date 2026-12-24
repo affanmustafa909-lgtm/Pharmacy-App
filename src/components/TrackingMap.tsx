@@ -1,3 +1,9 @@
+/**
+ * DEPRECATED / UNUSED — decorative SVG map with hardcoded street labels.
+ * Live order tracking uses Leaflet WebView in `src/app/track-order.tsx` with
+ * real pharmacy coords and fresh rider GPS only. Do not wire this component
+ * into tracking flows (never invent coordinates or simulated movement).
+ */
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { BlurView } from '@react-native-community/blur';
 import React, { useMemo } from 'react';

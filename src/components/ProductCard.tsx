@@ -102,7 +102,17 @@ export function ProductCard({ product, width = 270 }: Props) {
         <Text style={styles.name} numberOfLines={1}>
           {product.name}
         </Text>
-        <Text style={styles.price}>{formatMoney(product.price)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={styles.price}>{formatMoney(product.price)}</Text>
+          {product.reviewCount && product.reviewCount > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Ionicons name="star" size={12} color="#F59E0B" />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                {(product.rating ?? 0).toFixed(1)} ({product.reviewCount})
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <Pressable

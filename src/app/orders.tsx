@@ -1,14 +1,14 @@
 import { router } from '@/navigation/router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassCard, GlassEmptyState } from '@/components/glass';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useApp } from '@/context/AppContext';
-import { buyAgain, createReorderReminder, loadMyOrders, loadMyReviews } from '@/lib/api';
+import { buyAgain, createReorderReminder, loadMyOrders, loadMyReviews, resolveMediaUrl } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { colors, radii, spacing } from '@/theme';
 
@@ -23,6 +23,7 @@ export default function OrdersScreen() {
   const { selectedStoreId, selectStoreForCheckout, replaceCart } = useApp();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [reviewedOrderNumbers, setReviewedOrderNumbers] = useState<Set<string>>(new Set());
+  const [reviewsStatusKnown, setReviewsStatusKnown] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -33,16 +34,20 @@ export default function OrdersScreen() {
   const refresh = useCallback(() => {
     setStatus('loading');
     setReviewsError('');
+    setReviewsStatusKnown(false);
     void Promise.all([
       loadMyOrders(),
-      loadMyReviews().catch((err: unknown) => {
-        setReviewsError(err instanceof Error ? err.message : 'Could not load review status');
-        return [] as Awaited<ReturnType<typeof loadMyReviews>>;
-      }),
+      loadMyReviews()
+        .then((reviews) => ({ ok: true as const, reviews }))
+        .catch((err: unknown) => {
+          setReviewsError(err instanceof Error ? err.message : 'Could not load review status');
+          return { ok: false as const, reviews: [] as Awaited<ReturnType<typeof loadMyReviews>> };
+        }),
     ])
-      .then(([nextOrders, reviews]) => {
+      .then(([nextOrders, reviewResult]) => {
         setOrders(nextOrders);
-        setReviewedOrderNumbers(new Set(reviews.map((review) => review.orderNumber)));
+        setReviewedOrderNumbers(new Set(reviewResult.reviews.map((review) => review.orderNumber)));
+        setReviewsStatusKnown(reviewResult.ok);
         setStatus('ready');
       })
       .catch((err: unknown) => {
@@ -176,32 +181,84 @@ export default function OrdersScreen() {
                 {order.paymentLabel ? ` · ${order.paymentLabel}` : ''}
               </Text>
               <View style={styles.itemList}>
-                {order.items.map((item) => (
-                  <View key={`${order.id}-${item.sku}`} style={styles.itemRow}>
-                    <Text style={styles.body}>
-                      {item.name} ×{item.quantity}
-                    </Text>
-                    <View style={styles.itemActions}>
-                      <Pressable
-                        onPress={() =>
-                          router.push(
-                            `/reorder/${encodeURIComponent(order.id)}?sku=${encodeURIComponent(item.sku)}`,
-                          )
-                        }
-                      >
-                        <Text style={styles.link}>Buy again</Text>
-                      </Pressable>
-                      <Pressable
-                        disabled={remindingKey === `${order.id}:${item.sku}`}
-                        onPress={() => remindItem(order, item)}
-                      >
-                        <Text style={styles.link}>
-                          {remindingKey === `${order.id}:${item.sku}` ? 'Saving…' : 'Remind me'}
-                        </Text>
-                      </Pressable>
+                {order.items.map((item, idx) => {
+                  const itemImg = resolveMediaUrl(item.imageUrl);
+                  const rev = item.productReview;
+                  const openProductReviewForm = (editMode: boolean) => {
+                    if (!item.id) return;
+                    const params = new URLSearchParams({
+                      orderNumber: order.id,
+                      productName: item.name,
+                      quantity: String(item.quantity),
+                    });
+                    if (item.productId) params.set('productId', item.productId);
+                    if (item.imageUrl) params.set('productImageUrl', item.imageUrl);
+                    if (editMode && rev) {
+                      params.set('reviewId', rev.id);
+                      params.set('initialRating', String(rev.rating));
+                      params.set('initialComment', rev.comment);
+                      if (rev.photos?.length) params.set('initialPhotos', JSON.stringify(rev.photos));
+                    }
+                    router.push(`/reviews/write-product/${encodeURIComponent(item.id)}?${params.toString()}`);
+                  };
+
+                  return (
+                    <View key={`${order.id}-${item.id || item.sku}-${idx}`} style={styles.itemRow}>
+                      <View style={styles.itemHeaderRow}>
+                        {itemImg ? (
+                          <Image source={{ uri: itemImg }} style={styles.itemThumb} resizeMode="cover" />
+                        ) : (
+                          <View style={[styles.itemThumb, styles.itemThumbPlaceholder]}>
+                            <Ionicons name="medkit-outline" size={18} color={colors.textMuted} />
+                          </View>
+                        )}
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.body}>
+                            {item.name} ×{item.quantity}
+                          </Text>
+                          <Text style={styles.itemSub}>{formatMoney(item.lineTotal)}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.itemActions}>
+                        <Pressable
+                          onPress={() =>
+                            router.push(
+                              `/reorder/${encodeURIComponent(order.id)}?sku=${encodeURIComponent(item.sku)}`,
+                            )
+                          }
+                        >
+                          <Text style={styles.link}>Buy again</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={remindingKey === `${order.id}:${item.sku}`}
+                          onPress={() => remindItem(order, item)}
+                        >
+                          <Text style={styles.link}>
+                            {remindingKey === `${order.id}:${item.sku}` ? 'Saving…' : 'Remind me'}
+                          </Text>
+                        </Pressable>
+                        {reviewable && item.id && !rev ? (
+                          <Pressable onPress={() => openProductReviewForm(false)} style={styles.rateChip}>
+                            <Ionicons name="star-outline" size={12} color={colors.accentDark} />
+                            <Text style={styles.rateChipText}>Rate & Review</Text>
+                          </Pressable>
+                        ) : null}
+                        {reviewable && rev ? (
+                          <View style={styles.itemReviewWrap}>
+                            <Text style={styles.itemReviewStatus}>
+                              {rev.rating}★ · {rev.status}
+                            </Text>
+                            {rev.canEdit ? (
+                              <Pressable onPress={() => openProductReviewForm(true)}>
+                                <Text style={styles.link}>Edit Review</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
               <View style={styles.row}>
                 {trackable ? (
@@ -255,7 +312,7 @@ export default function OrdersScreen() {
                     : 'Remind me to reorder this order'}
                 </Text>
               </Pressable>
-              {reviewable ? (
+              {reviewable && reviewsStatusKnown ? (
                 alreadyReviewed ? (
                   <View style={styles.reviewed}>
                     <Ionicons name="checkmark-circle" size={16} color={colors.accentDark} />
@@ -266,7 +323,7 @@ export default function OrdersScreen() {
                     style={styles.reviewBtn}
                     onPress={() => {
                       router.push(
-                        `/reviews/write/${encodeURIComponent(order.id)}?storeName=${encodeURIComponent(order.storeName)}`,
+                        `/reviews/write/${encodeURIComponent(order.id)}?target=rider&riderName=${encodeURIComponent(order.riderName || 'Rider')}&storeName=${encodeURIComponent(order.storeName)}`,
                       );
                     }}
                   >
@@ -292,9 +349,25 @@ const styles = StyleSheet.create({
   meta: { color: colors.textSecondary, fontSize: 13 },
   info: { color: colors.accentDark, fontWeight: '600', fontSize: 13 },
   body: { color: colors.textSecondary, lineHeight: 20, flex: 1 },
-  itemList: { gap: 8, marginTop: 4 },
-  itemRow: { gap: 4 },
-  itemActions: { flexDirection: 'row', gap: 12 },
+  itemList: { gap: 10, marginTop: 6 },
+  itemRow: { gap: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border },
+  itemHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemThumb: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.backgroundAlt },
+  itemThumbPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  itemSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  itemActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  rateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  rateChipText: { color: colors.accentDark, fontWeight: '700', fontSize: 12 },
+  itemReviewWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  itemReviewStatus: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, textTransform: 'capitalize' },
   link: { color: colors.accentDark, fontWeight: '700', fontSize: 12 },
   row: { flexDirection: 'row', gap: 8, marginTop: 8 },
   btn: {

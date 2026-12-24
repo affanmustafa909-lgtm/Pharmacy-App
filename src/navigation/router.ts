@@ -47,10 +47,12 @@ function parse(path: string): Target {
     const fromPath = writeReview[1] ? decodeURIComponent(writeReview[1]) : '';
     const orderNumber = fromPath || query.get('orderNumber') || '';
     const storeName = query.get('storeName') || undefined;
+    const target = query.get('target') === 'rider' ? 'rider' as const : 'store' as const;
+    const riderName = query.get('riderName') || undefined;
     return {
       kind: 'stack',
       name: 'WriteReview',
-      params: { orderNumber, storeName: storeName || undefined },
+      params: { orderNumber, storeName: storeName || undefined, target, riderName },
     };
   }
   if (clean === '/reviews' || clean === '/my-reviews') {
@@ -183,6 +185,15 @@ function parse(path: string): Target {
   if (clean === '/forgot-password' || clean === '/auth/forgot') {
     const email = query.get('email') || undefined;
     return { kind: 'stack', name: 'ForgotPassword', params: email ? { email } : undefined };
+  }
+  if (clean === '/verify-email') {
+    const email = query.get('email') || '';
+    const returnTo = query.get('returnTo') === 'Checkout' ? ('Checkout' as const) : undefined;
+    return {
+      kind: 'stack',
+      name: 'VerifyEmail',
+      params: email ? { email, returnTo } : undefined,
+    };
   }
   return { kind: 'tab', screen: 'index' };
 }

@@ -43,6 +43,7 @@ import {
   updateAddress,
   validatePromo,
   type AuthCredentials,
+  type AuthSession,
   type ChargeQuote,
   type ProfileUser,
   type RegisterCustomerInput,
@@ -65,6 +66,10 @@ import {
   checkoutItemsFingerprint,
   remapCartToStoreCatalog,
 } from '../lib/checkoutStore';
+import {
+  normalizeCheckoutAddressCoords,
+  validateCheckoutCityMatchesPin,
+} from '../lib/checkoutAddress';
 import {
   buildCardPaymentFingerprint,
   newCardPaymentIdempotencyKey,
@@ -108,7 +113,10 @@ type AppContextValue = {
   /** Derived from a signed-in customer session (remote account-settings compatibility). */
   isAuthenticated: boolean;
   signIn: (input: AuthCredentials) => Promise<void>;
-  signUp: (input: RegisterCustomerInput) => Promise<void>;
+  signUp: (
+    input: RegisterCustomerInput,
+  ) => Promise<{ status: 'session' } | { status: 'verify'; email: string }>;
+  completeEmailVerification: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
   products: Product[];
   stores: Pharmacy[];
@@ -458,9 +466,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [bootstrapAuthenticatedSession],
   );
 
+  const completeEmailVerification = useCallback(
+    async (session: AuthSession) => {
+      if (session.user.role !== 'CUSTOMER') {
+        throw new Error('Use the customer sign-up form for shopper accounts.');
+      }
+      await persistCustomerSession(session.token);
+      setUser(session.user);
+      await bootstrapAuthenticatedSession(session.user);
+    },
+    [bootstrapAuthenticatedSession],
+  );
+
   const signUp = useCallback(
     async (input: RegisterCustomerInput) => {
-      const session = await registerCustomer(input);
+      const result = await registerCustomer(input);
+      if (result.kind === 'verify') {
+        return { status: 'verify' as const, email: result.email };
+      }
+      const session = result.session;
       if (session.user.role !== 'CUSTOMER') {
         await clearCustomerSession();
         setUser(null);
@@ -468,9 +492,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Use the customer sign-up form for shopper accounts.');
       }
       try {
-        await persistCustomerSession(session.token);
-        setUser(session.user);
-        await bootstrapAuthenticatedSession(session.user);
+        await completeEmailVerification(session);
+        return { status: 'session' as const };
       } catch (error) {
         await clearCustomerSession();
         setUser(null);
@@ -478,7 +501,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
     },
-    [bootstrapAuthenticatedSession],
+    [bootstrapAuthenticatedSession, completeEmailVerification],
   );
 
   const signOut = useCallback(async () => {
@@ -1214,6 +1237,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isPickup && !address) {
         throw new Error('Selected delivery address was not found');
       }
+      if (!isPickup && address) {
+        const pinCheck = validateCheckoutCityMatchesPin(normalizeCheckoutAddressCoords(address));
+        if (!pinCheck.ok) {
+          throw new Error(pinCheck.message);
+        }
+      }
       const paymentLabel = payment.label;
       const wantsCod = isCodPaymentLabel(paymentLabel) || payment.type === 'cod';
       const wantsCard = isSimulatedCardPayment(payment);
@@ -1478,6 +1507,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated,
       signIn,
       signUp,
+      completeEmailVerification,
       signOut,
       products,
       stores,
@@ -1560,6 +1590,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated,
       signIn,
       signUp,
+      completeEmailVerification,
       signOut,
       products,
       stores,

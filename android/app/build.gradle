@@ -8,6 +8,14 @@ react {
     // JS is pre-bundled into src/main/assets/index.android.bundle and loaded with HERA_USE_METRO=false.
 }
 
+// Release gets an isolated production-only API configuration. Debug remains
+// externally bundled with metro.config.js and the local development API.
+tasks.configureEach { task ->
+    if (task.name == "createBundleReleaseJsAndAssets") {
+        task.bundleConfig.set(file("../../metro.release.config.js"))
+    }
+}
+
 def enableProguardInReleaseBuilds = false
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
@@ -78,3 +86,10 @@ dependencies {
 }
 
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
+
+// Apply Google Services only when company Firebase config is present.
+// Without google-services.json, FCM remains inbox/foreground-only (see docs/FIREBASE_PUSH_SETUP.md).
+def googleServicesFile = file("google-services.json")
+if (googleServicesFile.exists()) {
+    apply plugin: "com.google.gms.google-services"
+}

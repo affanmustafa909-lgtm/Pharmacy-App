@@ -10,6 +10,7 @@ export type AuthStackParamList = {
   SignUp: { returnTo?: 'Checkout' } | undefined;
   /** Remote forgot/reset password flow (preserved). */
   ForgotPassword: { email?: string } | undefined;
+  VerifyEmail: { email: string; returnTo?: 'Checkout' } | undefined;
 };
 
 export type RootStackParamList = {
@@ -49,7 +50,7 @@ export type RootStackParamList = {
   Favorites: undefined;
   Reorder: { orderNumber: string; sku?: string };
   MyReviews: undefined;
-  WriteReview: { orderNumber: string; storeName?: string };
+  WriteReview: { orderNumber: string; storeName?: string; target?: 'store' | 'rider'; riderName?: string };
   WriteProductReview: {
     orderItemId: string;
     orderNumber: string;
@@ -68,4 +69,5 @@ export type RootStackParamList = {
   SignIn: undefined;
   SignUp: undefined;
   ForgotPassword: { email?: string } | undefined;
+  VerifyEmail: { email: string; returnTo?: 'Checkout' } | undefined;
 };

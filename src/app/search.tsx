@@ -1,4 +1,4 @@
-﻿import Ionicons from 'react-native-vector-icons/Ionicons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { router } from '@/navigation/router';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,7 +26,7 @@ import {
   loadSuggestions,
   lookupProductByCode,
 } from '@/lib/api';
-import { colors, radii, spacing } from '@/theme';
+import { colors, radii, shadows, spacing } from '@/theme';
 import type { Pharmacy, Product, SearchSuggestion } from '@/types';
 
 type StockFilter = 'all' | 'in' | 'out';
